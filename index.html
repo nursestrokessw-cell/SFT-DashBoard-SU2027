@@ -1,0 +1,1328 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SFT Stroke Care Dashboard</title>
+  <meta name="theme-color" content="#050816">
+  <script>
+    // ตั้งโหมดสี (มืด/สว่าง) ก่อนแสดงหน้า เพื่อไม่ให้หน้าจอกะพริบ — ค่าเริ่มต้นคือโหมดมืด และจำค่าที่ผู้ใช้เลือกไว้
+    (function () {
+      var theme = 'dark';
+      try { theme = localStorage.getItem('sft-theme') === 'light' ? 'light' : 'dark'; } catch (e) {}
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    /* ===== Futuristic glassmorphism · โหมดมืด (ค่าเริ่มต้น) และโหมดสว่าง ===== */
+    :root, :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #050816;
+      --bg-glow-1: rgba(56, 225, 255, .16);
+      --bg-glow-2: rgba(139, 108, 255, .20);
+      --bg-glow-3: rgba(255, 79, 216, .10);
+      --bg-grid: rgba(120, 150, 255, .07);
+      --ink: #e9eefb;
+      --ink-strong: #ffffff;
+      --muted: #95a1c0;
+      --placeholder: rgba(149, 161, 192, .7);
+      --line: rgba(148, 170, 255, .15);
+      --line-soft: rgba(148, 170, 255, .08);
+      --glass: rgba(16, 23, 46, .58);
+      --glass-strong: rgba(13, 19, 40, .92);
+      --glass-hi: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.02));
+      --glass-border: rgba(148, 170, 255, .15);
+      --glass-inset: inset 0 1px 0 rgba(255,255,255,.07);
+      --solid-fallback: rgba(14, 20, 42, .94);
+      --soft: rgba(255, 255, 255, .06);
+      --soft-2: rgba(255, 255, 255, .04);
+      --field: rgba(6, 10, 26, .55);
+      --field-hover: rgba(148, 170, 255, .3);
+      --option: #0e1430;
+      --hover: rgba(148, 170, 255, .08);
+      --row-hover: rgba(56, 225, 255, .045);
+      --th: rgba(12, 18, 38, .97);
+      --track: rgba(255, 255, 255, .06);
+      --accent: #38e1ff;
+      --accent-ink: #38e1ff;
+      --accent-2: #8b6cff;
+      --accent-ring: rgba(94, 240, 255, .5);
+      --active-bg: rgba(56, 225, 255, .1);
+      --glow: rgba(56, 225, 255, .28);
+      --glow-soft: rgba(56, 225, 255, .14);
+      --glow-violet: rgba(139, 108, 255, .3);
+      --text-glow: 0 0 22px rgba(94, 240, 255, .28);
+      --eyebrow-glow: 0 0 12px rgba(56, 225, 255, .55);
+      --title-grad: linear-gradient(90deg, #f2f8ff 0%, #7fe8ff 50%, #b9a6ff 100%);
+      --title-glow: drop-shadow(0 0 18px rgba(56, 225, 255, .25));
+      --hero-glow: radial-gradient(520px 220px at 88% 0%, rgba(139, 108, 255, .28), transparent 70%), radial-gradient(420px 200px at 0% 100%, rgba(56, 225, 255, .16), transparent 70%);
+      --hero-emoji: .16;
+      --neon: linear-gradient(135deg, #5ef0ff 0%, #a58bff 100%);
+      --on-neon: #04121f;
+      --green: #2ee6a6;
+      --shadow: 0 20px 50px rgba(0, 0, 0, .38);
+      --shadow-pop: 0 18px 40px rgba(0, 0, 0, .5);
+      --logo-shadow: 0 14px 30px rgba(0, 0, 0, .4);
+      --backdrop: rgba(3, 6, 18, .62);
+      --modal-head: linear-gradient(120deg, rgba(56, 225, 255, .12), rgba(139, 108, 255, .12));
+      --warn-bg: rgba(255, 190, 60, .09); --warn-line: rgba(255, 190, 60, .32); --warn-ink: #ffd486; --warn-strong: #ffe3a8;
+      --ok-bg: rgba(46, 230, 166, .1); --ok-line: rgba(46, 230, 166, .3); --ok-ink: #7ff5c8;
+      --err-bg: rgba(255, 90, 90, .1); --err-line: rgba(255, 90, 90, .3); --err-ink: #ff9a9a;
+      --info-bg: rgba(56, 140, 255, .1); --info-line: rgba(56, 140, 255, .3); --info-ink: #9fd2ff;
+      --other-fill: rgba(148, 170, 255, .28);
+      --bar-fill: linear-gradient(90deg, rgba(56, 225, 255, .45), #38e1ff);
+      /* สี Diagnosis โหมดมืด (ผ่านการตรวจ colorblind-safe บนพื้นการ์ดมืดแล้ว) */
+      --dx-ischemic: #338ced;
+      --dx-hemorrhage: #eb6263;
+      --dx-tia: #9887ef;
+      --dx-nonstroke: #00a888;
+      --dx-unknown: #5d6680;
+      --on-ischemic: #07101f; --on-hemorrhage: #07101f; --on-tia: #07101f; --on-nonstroke: #07101f; --on-unknown: #ffffff;
+      --grid: rgba(148, 170, 255, .09);
+      --axis: rgba(148, 170, 255, .26);
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #eef2fb;
+      --bg-glow-1: rgba(56, 189, 248, .26);
+      --bg-glow-2: rgba(139, 92, 246, .20);
+      --bg-glow-3: rgba(236, 72, 153, .10);
+      --bg-grid: rgba(30, 58, 138, .06);
+      --ink: #101a33;
+      --ink-strong: #050b1c;
+      --muted: #5b6785;
+      --placeholder: rgba(91, 103, 133, .75);
+      --line: rgba(30, 58, 138, .12);
+      --line-soft: rgba(30, 58, 138, .07);
+      --glass: rgba(255, 255, 255, .55);
+      --glass-strong: rgba(255, 255, 255, .95);
+      --glass-hi: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,.18));
+      --glass-border: rgba(255, 255, 255, .85);
+      --glass-inset: inset 0 1px 0 rgba(255,255,255,.9);
+      --solid-fallback: rgba(250, 251, 255, .97);
+      --soft: rgba(255, 255, 255, .65);
+      --soft-2: rgba(255, 255, 255, .55);
+      --field: rgba(255, 255, 255, .78);
+      --field-hover: rgba(30, 58, 138, .28);
+      --option: #ffffff;
+      --hover: rgba(37, 99, 235, .06);
+      --row-hover: rgba(8, 145, 178, .05);
+      --th: rgba(243, 246, 253, .98);
+      --track: rgba(15, 23, 42, .07);
+      --accent: #0891b2;
+      --accent-ink: #0e7490;
+      --accent-2: #7c3aed;
+      --accent-ring: rgba(8, 145, 178, .45);
+      --active-bg: rgba(8, 145, 178, .1);
+      --glow: rgba(14, 165, 233, .22);
+      --glow-soft: rgba(14, 165, 233, .1);
+      --glow-violet: rgba(124, 58, 237, .18);
+      --text-glow: none;
+      --eyebrow-glow: none;
+      --title-grad: linear-gradient(90deg, #0b1430 0%, #0e7490 55%, #6d28d9 100%);
+      --title-glow: none;
+      --hero-glow: radial-gradient(520px 220px at 88% 0%, rgba(139, 92, 246, .16), transparent 70%), radial-gradient(420px 200px at 0% 100%, rgba(56, 189, 248, .16), transparent 70%);
+      --hero-emoji: .12;
+      --neon: linear-gradient(135deg, #5ef0ff 0%, #a58bff 100%);
+      --on-neon: #04121f;
+      --green: #10b981;
+      --shadow: 0 16px 40px rgba(30, 41, 90, .10);
+      --shadow-pop: 0 16px 36px rgba(30, 41, 90, .18);
+      --logo-shadow: 0 10px 24px rgba(30, 41, 90, .14);
+      --backdrop: rgba(15, 23, 42, .35);
+      --modal-head: linear-gradient(120deg, rgba(34, 211, 238, .14), rgba(139, 92, 246, .12));
+      --warn-bg: #fff6df; --warn-line: #f1cf86; --warn-ink: #855600; --warn-strong: #5e3d00;
+      --ok-bg: rgba(16, 185, 129, .1); --ok-line: rgba(16, 185, 129, .3); --ok-ink: #0c6b4b;
+      --err-bg: rgba(239, 68, 68, .08); --err-line: rgba(239, 68, 68, .3); --err-ink: #b42323;
+      --info-bg: rgba(59, 130, 246, .08); --info-line: rgba(59, 130, 246, .3); --info-ink: #1d5fa8;
+      --other-fill: rgba(30, 58, 138, .22);
+      --bar-fill: linear-gradient(90deg, rgba(8, 145, 178, .5), #0891b2);
+      /* สี Diagnosis โหมดสว่าง (สีเดียวกันแต่ระดับสำหรับพื้นสว่าง ผ่านการตรวจแล้ว) */
+      --dx-ischemic: #257de0;
+      --dx-hemorrhage: #ec4647;
+      --dx-tia: #6a4ce2;
+      --dx-nonstroke: #00b894;
+      --dx-unknown: #6b7487;
+      --on-ischemic: #07101f; --on-hemorrhage: #07101f; --on-tia: #ffffff; --on-nonstroke: #07101f; --on-unknown: #ffffff;
+      --grid: rgba(30, 58, 138, .08);
+      --axis: rgba(30, 58, 138, .24);
+    }
+    :root { --blur: blur(18px) saturate(150%); }
+
+    * { box-sizing: border-box; }
+    html { background: var(--bg); }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(1100px 620px at 8% -8%, var(--bg-glow-1), transparent 60%),
+        radial-gradient(900px 600px at 100% 8%, var(--bg-glow-2), transparent 60%),
+        radial-gradient(900px 700px at 50% 110%, var(--bg-glow-3), transparent 60%),
+        var(--bg);
+      background-attachment: fixed;
+      font-family: Prompt, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Leelawadee UI", sans-serif;
+      font-weight: 400;
+    }
+    /* ตารางเส้นแบบ holo-grid ด้านหลัง */
+    body::before {
+      content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background-image: linear-gradient(var(--bg-grid) 1px, transparent 1px), linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+      background-size: 46px 46px;
+      -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 20%, transparent 78%);
+      mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 20%, transparent 78%);
+    }
+    ::selection { background: var(--glow); color: var(--ink-strong); }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    option { background: var(--option); color: var(--ink); }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2, h3 { font-weight: 600; }
+    .shell { max-width: 1520px; margin: 0 auto; padding: 22px 24px 40px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    * { scrollbar-color: var(--field-hover) transparent; scrollbar-width: thin; }
+
+    /* ---------- Header ---------- */
+    .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "brand actions logo"; gap: 14px 18px; align-items: center; margin-bottom: 22px; }
+    .brand { grid-area: brand; display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .actions { grid-area: actions; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+    .logo-wrap { position: relative; width: 70px; height: 70px; flex: 0 0 70px; border-radius: 22px; display: grid; place-items: center; overflow: hidden;
+      background: linear-gradient(150deg, rgba(255,255,255,.96), rgba(214,232,255,.88));
+      box-shadow: 0 0 0 1px var(--accent-ring), 0 0 26px var(--glow), var(--logo-shadow); }
+    .ambulance-wrap { transform: rotate(-3deg); padding: 5px; }
+    .ambulance { width: 100%; height: 100%; display: block; overflow: visible; animation: amb-bob 1.8s ease-in-out infinite; }
+    .amb-rays { animation: amb-blink 1.1s steps(2, jump-none) infinite; }
+    @keyframes amb-bob { 50% { transform: translateY(-2px); } }
+    @keyframes amb-blink { 50% { opacity: .15; } }
+    .hospital-wrap { grid-area: logo; box-shadow: 0 0 0 1px rgba(165, 139, 255, .5), 0 0 26px var(--glow-violet), var(--logo-shadow); }
+    .brand-logo { width: 100%; height: 100%; object-fit: contain; padding: 5px; }
+    h1 { font-size: clamp(1.35rem, 3vw, 2rem); letter-spacing: -.02em; font-weight: 700;
+      background: var(--title-grad); -webkit-background-clip: text; background-clip: text; color: transparent; filter: var(--title-glow); }
+    .subtitle { color: var(--muted); font-size: .86rem; margin-top: 4px; }
+    .btn { border: 0; border-radius: 14px; padding: 11px 16px; font-weight: 600; transition: transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease; }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary { color: var(--on-neon); background: var(--neon); box-shadow: 0 0 0 1px rgba(255,255,255,.18) inset, 0 8px 26px var(--glow); }
+    .btn-primary:hover { box-shadow: 0 0 0 1px rgba(255,255,255,.25) inset, 0 10px 34px var(--glow); }
+    .btn-soft { color: var(--ink); background: var(--soft); border: 1px solid var(--line); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+    .btn-soft:hover { border-color: var(--accent-ring); box-shadow: 0 0 18px var(--glow-soft); color: var(--ink-strong); }
+    .btn-small { padding: 7px 12px; border-radius: 11px; font-size: .78rem; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+    .theme-toggle { white-space: nowrap; }
+
+    /* ---------- Glass surfaces ---------- */
+    .card, .hero {
+      background: var(--glass-hi), var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+      box-shadow: var(--glass-inset), var(--shadow);
+    }
+    .card { border-radius: 20px; }
+
+    /* ---------- Hero ---------- */
+    .hero { position: relative; overflow: hidden; border-radius: 28px; padding: 24px 26px; margin-bottom: 18px; }
+    .hero::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--hero-glow); }
+    .hero::after { content: '🧠'; position: absolute; right: 30px; bottom: -20px; font-size: 7rem; opacity: var(--hero-emoji); transform: rotate(12deg); filter: drop-shadow(0 0 24px rgba(165, 139, 255, .8)); }
+    .hero-copy { position: relative; z-index: 1; max-width: 900px; }
+    .eyebrow { color: var(--accent-ink); text-transform: uppercase; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .7rem; letter-spacing: .22em; font-weight: 600; margin-bottom: 8px; text-shadow: var(--eyebrow-glow); }
+    .hero h2 { font-size: clamp(1.3rem, 3vw, 2.05rem); letter-spacing: -.02em; }
+    .hero p { margin-top: 8px; color: var(--muted); max-width: 720px; line-height: 1.65; }
+    .sync { display: flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--muted); font-size: .8rem; }
+    .dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(46, 230, 166, .14), 0 0 12px rgba(46, 230, 166, .9); }
+    .dot.busy { background: var(--accent); box-shadow: 0 0 0 4px var(--glow-soft), 0 0 12px var(--glow); animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: .3; transform: scale(.78); } }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; font-size: .74rem; color: var(--muted); }
+    .chip b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .chip.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+    .chip.warn b { color: var(--warn-strong); }
+
+    /* ---------- KPI ---------- */
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .kpi { padding: 16px 17px; min-height: 124px; position: relative; overflow: hidden; transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
+    .kpi::before { content: ''; position: absolute; left: 18px; right: 18px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent); opacity: .75; }
+    .kpi:hover { transform: translateY(-2px); border-color: var(--accent-ring); box-shadow: var(--glass-inset), 0 0 28px var(--glow-soft), var(--shadow); }
+    .kpi::after { content: attr(data-icon); position: absolute; right: 13px; bottom: 5px; font-size: 2.4rem; opacity: .2; filter: drop-shadow(0 0 10px var(--glow)); }
+    .kpi-label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .78rem; font-weight: 500; }
+    .kpi-value { font-size: clamp(1.6rem, 2.6vw, 2.2rem); font-weight: 600; letter-spacing: -.02em; margin-top: 8px; font-variant-numeric: tabular-nums; text-shadow: var(--text-glow); }
+    .kpi-value.small { font-size: 1.3rem; padding-top: 8px; letter-spacing: 0; }
+    .kpi-note { color: var(--muted); font-size: .72rem; margin-top: 5px; line-height: 1.45; position: relative; z-index: 1; }
+    .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: 0 0 10px; }
+
+    /* ---------- Layout ---------- */
+    .workspace-grid { display: grid; grid-template-columns: 142px minmax(0, 1fr); gap: 18px; align-items: start; }
+    .workspace-main { min-width: 0; display: grid; gap: 18px; }
+    .year-rail { padding: 14px 12px; position: sticky; top: 18px; }
+    .year-rail-title { font-size: .76rem; font-weight: 600; color: var(--ink); text-align: center; margin-bottom: 4px; }
+    .year-rail-note { font-size: .64rem; color: var(--muted); text-align: center; margin-bottom: 10px; line-height: 1.4; }
+    .year-buttons { display: grid; gap: 8px; }
+    .year-btn { border: 1px solid var(--line); border-radius: 12px; color: var(--muted); background: var(--soft-2); padding: 9px 7px; font-weight: 600; font-size: .84rem; transition: .18s ease; display: grid; gap: 1px; font-variant-numeric: tabular-nums; }
+    .year-btn small { font-size: .66rem; font-weight: 500; opacity: .85; }
+    .year-btn:hover { color: var(--ink-strong); border-color: var(--accent-ring); box-shadow: 0 0 16px var(--glow-soft); transform: translateY(-1px); }
+    .year-btn.active { color: var(--on-neon); border-color: transparent; background: var(--neon); box-shadow: 0 0 22px var(--glow); }
+    .year-empty { color: var(--muted); text-align: center; font-size: .7rem; padding: 10px 2px; }
+
+    .toolbar { padding: 14px 15px 15px; }
+    .toolbar-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .toolbar-head h3 { font-size: .9rem; }
+    .toolbar-head span { color: var(--muted); font-size: .74rem; }
+    .toolbar-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    .field label { display: block; color: var(--muted); font-size: .7rem; font-weight: 500; margin: 0 0 5px 3px; letter-spacing: .02em; }
+    .field select, .field input { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; background: var(--field); color: var(--ink); outline: none; transition: border-color .15s ease, box-shadow .15s ease; }
+    .field input::placeholder { color: var(--placeholder); }
+    .field select:hover, .field input:hover { border-color: var(--field-hover); }
+    .field select:focus, .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow-soft), 0 0 18px var(--glow-soft); }
+    .field select.is-set { border-color: var(--accent-ring); background: var(--active-bg); box-shadow: 0 0 14px var(--glow-soft); }
+
+    .panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+    .panel { min-width: 0; padding-bottom: 16px; }
+    .span-2 { grid-column: span 2; }
+    .span-all { grid-column: 1 / -1; }
+    .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 18px 12px; }
+    .panel-head h3 { font-size: .98rem; display: flex; align-items: center; gap: 8px; }
+    .panel-head h3::before { content: ''; width: 6px; height: 6px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 10px var(--accent); flex: 0 0 6px; }
+    .panel-head p { color: var(--muted); font-size: .74rem; margin-top: 3px; }
+    .legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 14px; color: var(--muted); font-size: .74rem; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+    /* trend chart */
+    .trend-chart { padding: 0 12px; min-height: 250px; }
+    .trend-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .trend-chart .grid { stroke: var(--grid); stroke-width: 1; }
+    .trend-chart .axis { stroke: var(--axis); stroke-width: 1; }
+    .trend-chart .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .trend-chart .cap { fill: var(--ink); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .trend-chart .hit { fill: transparent; }
+    .trend-chart .hit:hover { fill: var(--hover); }
+
+    /* diagnosis segmented bar */
+    .dx-body { padding: 4px 18px 0; }
+    .seg-bar { display: flex; gap: 2px; height: 28px; margin-bottom: 14px; }
+    .seg { min-width: 0; border-radius: 4px; color: #07101f; font-size: .72rem; font-weight: 600; display: flex; align-items: center; padding-left: 7px; white-space: nowrap; overflow: hidden; }
+    .seg.empty { background: var(--track); }
+    .dx-list { display: grid; gap: 4px; }
+    .dx-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto 54px; gap: 8px; align-items: center; border: 0; background: transparent; padding: 7px 8px; border-radius: 10px; text-align: left; font-size: .8rem; }
+    .dx-row:hover, .bar-row:hover { background: var(--hover); }
+    .dx-row.active, .bar-row.active { background: var(--active-bg); box-shadow: inset 0 0 0 1px var(--accent-ring), 0 0 16px var(--glow-soft); }
+    .dx-row b, .bar-count { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .dx-row .pct, .bar-pct { color: var(--muted); text-align: right; font-size: .72rem; font-variant-numeric: tabular-nums; }
+    .dx-total { border-top: 1px solid var(--line); margin-top: 10px; padding: 10px 8px 0; color: var(--muted); font-size: .76rem; line-height: 1.55; }
+    .dx-total b { color: var(--ink); font-weight: 600; }
+
+    /* ranked bars */
+    .rank-list { display: grid; gap: 2px; padding: 0 10px; }
+    .bar-row { display: grid; grid-template-columns: minmax(84px, 38%) minmax(0, 1fr) 40px 46px; gap: 8px; align-items: center; border: 0; background: transparent; padding: 6px 8px; border-radius: 10px; text-align: left; font-size: .76rem; width: 100%; }
+    .bar-row.is-other { cursor: default; }
+    .bar-row.is-other:hover { background: transparent; }
+    .bar-name { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-row.is-other .bar-name { color: var(--muted); }
+    .bar-track { background: var(--track); border-radius: 99px; height: 9px; overflow: hidden; }
+    .bar-fill { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--bar-fill); box-shadow: 0 0 10px var(--glow); }
+    .bar-row.is-other .bar-fill { background: var(--other-fill); box-shadow: none; }
+    .bar-count { text-align: right; }
+
+    /* tables */
+    .table-card { overflow: hidden; }
+    .section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .section-head h3 { font-size: 1rem; }
+    .section-head span { color: var(--muted); font-size: .78rem; }
+    .table-wrap { overflow: auto; max-height: 640px; }
+    table { border-collapse: collapse; width: 100%; font-size: .78rem; }
+    .patient-table { min-width: 1380px; }
+    th { position: sticky; top: 0; z-index: 1; background: var(--th); color: var(--muted); text-align: left; font-size: .7rem; font-weight: 500; letter-spacing: .04em; padding: 11px 12px; white-space: nowrap; border-bottom: 1px solid var(--line); }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { color: var(--accent-ink); }
+    th .arrow { opacity: .35; margin-left: 3px; }
+    th.sorted { color: var(--accent-ink); }
+    th.sorted .arrow { opacity: 1; }
+    td { padding: 10px 12px; border-top: 1px solid var(--line-soft); white-space: nowrap; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr:hover td { background: var(--row-hover); }
+    .patient { font-weight: 600; }
+    .sub { color: var(--muted); font-size: .7rem; margin-top: 2px; }
+    .muted { color: var(--muted); }
+    .pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 9px; font-size: .7rem; font-weight: 500; background: var(--soft); border: 1px solid var(--line-soft); color: var(--ink); }
+    .pill.green { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-ink); }
+    .pill .sw { width: 8px; height: 8px; flex-basis: 8px; border-radius: 50%; }
+    .empty { padding: 42px 24px; text-align: center; color: var(--muted); }
+    .empty .emoji { font-size: 3rem; margin-bottom: 10px; }
+    .pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; }
+    .pager select { border: 1px solid var(--line); border-radius: 10px; padding: 5px 8px; background: var(--field); color: var(--ink); }
+    .pager-btns { display: flex; gap: 8px; align-items: center; }
+
+    .summary-wrap { overflow-x: auto; padding: 0 8px; }
+    .summary-table { min-width: 700px; }
+    .summary-table th { position: static; white-space: normal; line-height: 1.3; vertical-align: bottom; padding: 9px 8px; background: transparent; }
+    .summary-table td { padding: 9px 8px; }
+    .summary-table tbody tr { cursor: pointer; }
+    .summary-table tr.active td { background: var(--active-bg); font-weight: 600; color: var(--ink-strong); }
+    .summary-table tfoot td { font-weight: 600; border-top: 1px solid var(--accent-ring); background: var(--soft-2); }
+
+    .footer { color: var(--muted); text-align: center; font-size: .72rem; margin-top: 24px; opacity: .8; }
+
+    /* tooltip */
+    .tooltip { position: fixed; z-index: 50; pointer-events: none; background: var(--glass-strong); color: var(--ink); border: 1px solid var(--accent-ring); border-radius: 12px; box-shadow: 0 0 22px var(--glow-soft), var(--shadow-pop); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); padding: 9px 11px; font-size: .76rem; line-height: 1.5; min-width: 130px; max-width: 280px; opacity: 0; transform: translateY(4px); transition: opacity .12s ease, transform .12s ease; }
+    .tooltip.show { opacity: 1; transform: none; }
+    .tooltip strong { display: block; margin-bottom: 3px; font-weight: 600; }
+    .tip-row { display: flex; align-items: center; gap: 7px; justify-content: space-between; }
+    .tip-row span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+    .tip-row b { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    /* ---------- Modals ---------- */
+    .modal-backdrop { position: fixed; inset: 0; z-index: 20; background: var(--backdrop); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: grid; place-items: center; padding: 18px; }
+    .modal { width: min(560px, 100%); max-height: calc(100vh - 36px); overflow: auto; background: var(--glass-hi), var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 24px; box-shadow: 0 0 40px var(--glow-violet), var(--shadow-pop); }
+    .record-modal { width: min(780px, 100%); }
+    .record-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
+    .record-note { color: var(--muted); font-size: .75rem; line-height: 1.55; margin-bottom: 14px; }
+    .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 22px 24px; border-bottom: 1px solid var(--line); background: var(--modal-head); }
+    .modal-head h3 { font-size: 1.15rem; }
+    .modal-head p { color: var(--muted); font-size: .78rem; margin-top: 4px; }
+    .close { border: 0; background: transparent; color: var(--muted); font-size: 1.5rem; line-height: 1; }
+    .close:hover { color: var(--ink-strong); }
+    .modal-body { padding: 22px 24px 24px; }
+    .dropzone { border: 1.5px dashed var(--accent-ring); border-radius: 18px; padding: 25px 18px; text-align: center; background: var(--active-bg); transition: .18s ease; }
+    .dropzone.drag { border-color: var(--accent); box-shadow: 0 0 26px var(--glow); }
+    .dropzone .emoji { font-size: 2.6rem; }
+    .dropzone strong { display: block; margin-top: 7px; font-weight: 600; }
+    .dropzone small { display: block; color: var(--muted); margin-top: 5px; }
+    .file-name { color: var(--accent-ink); font-weight: 600; margin-top: 10px; word-break: break-all; }
+    .form-grid { display: grid; gap: 12px; margin-top: 18px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
+    .status-box { border-radius: 13px; padding: 11px 13px; margin-top: 14px; font-size: .78rem; line-height: 1.5; display: none; border: 1px solid transparent; }
+    .status-box.show { display: block; }
+    .status-box.ok { color: var(--ok-ink); background: var(--ok-bg); border-color: var(--ok-line); }
+    .status-box.error { color: var(--err-ink); background: var(--err-bg); border-color: var(--err-line); }
+    .status-box.info { color: var(--info-ink); background: var(--info-bg); border-color: var(--info-line); }
+    .hidden { display: none !important; }
+
+    @media (max-width: 1280px) {
+      .panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .toolbar-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 1150px) {
+      .workspace-grid { grid-template-columns: 1fr; }
+      .year-rail { position: static; }
+      .year-buttons { display: flex; flex-wrap: wrap; }
+      .year-btn { flex: 1 0 90px; }
+      .toolbar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 860px) {
+      .topbar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand logo" "actions actions"; }
+      .actions { justify-content: stretch; }
+      .actions .btn { flex: 1 1 auto; }
+      .panel-head { flex-wrap: wrap; }
+      .legend { justify-content: flex-start; }
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .panels { grid-template-columns: 1fr; }
+      .span-2 { grid-column: auto; }
+    }
+    @media (max-width: 680px) {
+      .shell { padding: 14px 12px 28px; }
+      .logo-wrap { width: 58px; height: 58px; flex-basis: 58px; border-radius: 18px; }
+      .kpi { min-height: 112px; padding: 14px; }
+      .toolbar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .record-grid { grid-template-columns: 1fr; }
+      .hero { padding: 20px; border-radius: 22px; }
+      .hero::after { right: -10px; }
+      .section-head { padding: 14px 15px; }
+      .table-wrap { max-height: 520px; }
+      .bar-row { grid-template-columns: minmax(70px, 36%) minmax(0, 1fr) 36px 42px; gap: 6px; }
+    }
+    /* เครื่องที่ไม่รองรับ backdrop-filter: ใช้พื้นทึบขึ้นเพื่อให้อ่านง่าย */
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      .card, .hero { background: var(--solid-fallback); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ambulance, .amb-rays, .dot.busy { animation: none; }
+      .btn, .kpi, .year-btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-wrap ambulance-wrap" title="SFT Stroke Fast Track">
+          <svg class="ambulance" viewBox="0 0 128 104" role="img" aria-label="โลโก้รถพยาบาล">
+            <ellipse cx="68" cy="96" rx="50" ry="4.5" fill="#3d2c2a" opacity=".10"/>
+            <g stroke="#ffb59a" stroke-width="4" stroke-linecap="round"><path d="M3 48h9"/><path d="M1 60h11"/><path d="M4 72h8"/></g>
+            <g class="amb-rays" stroke="#ffc85c" stroke-width="3" stroke-linecap="round"><path d="M38 13l-5-5"/><path d="M51 8V2"/><path d="M64 13l5-5"/></g>
+            <path d="M42 29v-8a9 9 0 0 1 18 0v8z" fill="#ff6b6b" stroke="#3d2c2a" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M46.5 20.5a4.5 4.5 0 0 1 4.5-4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M78 41h23c4 0 7 2 9 5l9 14c1.5 2.3 2 4.5 2 7v9c0 4-3 6-6 6H78z" fill="#fff" stroke="#3d2c2a" stroke-width="3" stroke-linejoin="round"/>
+            <rect x="16" y="27" width="70" height="55" rx="13" fill="#fff" stroke="#3d2c2a" stroke-width="3"/>
+            <rect x="17.5" y="63" width="67" height="7" fill="#ff946b"/>
+            <path d="M46 35h10v7h7v10h-7v7H46v-7h-7V42h7z" fill="#ff5f5f" stroke="#3d2c2a" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M91 47h10c2 0 3.6 1 4.6 2.6L111 59H91z" fill="#c9ecfb" stroke="#3d2c2a" stroke-width="2.4" stroke-linejoin="round"/>
+            <circle cx="96" cy="67" r="2.8" fill="#3d2c2a"/><circle cx="107" cy="67" r="2.8" fill="#3d2c2a"/>
+            <circle cx="97" cy="66" r=".9" fill="#fff"/><circle cx="108" cy="66" r=".9" fill="#fff"/>
+            <path d="M99 71.5q2.5 2.5 5 0" fill="none" stroke="#3d2c2a" stroke-width="2" stroke-linecap="round"/>
+            <ellipse cx="91.5" cy="72" rx="2.8" ry="1.8" fill="#ffb3a7"/><ellipse cx="111.5" cy="72" rx="2.8" ry="1.8" fill="#ffb3a7"/>
+            <rect x="116" y="63" width="5" height="6" rx="2" fill="#ffd36e" stroke="#3d2c2a" stroke-width="1.6"/>
+            <circle cx="38" cy="82" r="10.5" fill="#3d2c2a"/><circle cx="38" cy="82" r="4.2" fill="#fff3ed"/>
+            <circle cx="101" cy="82" r="10.5" fill="#3d2c2a"/><circle cx="101" cy="82" r="4.2" fill="#fff3ed"/>
+          </svg>
+        </div>
+        <div><h1>SFT Stroke Care</h1><div class="subtitle">ศูนย์ติดตามผู้ป่วยโรคหลอดเลือดสมอง · โรงพยาบาลศรีสังวรสุโขทัย</div></div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" id="recordBtn">📝 หน้าบันทึกข้อมูล</button>
+        <button class="btn btn-soft" id="refreshBtn">↻ รีเฟรชข้อมูล</button>
+        <button class="btn btn-soft" id="importBtn">📥 นำเข้า Excel</button>
+        <button class="btn btn-soft theme-toggle" id="themeBtn" type="button" aria-pressed="false">☀️ โหมดสว่าง</button>
+      </div>
+      <div class="logo-wrap hospital-wrap" title="โรงพยาบาลศรีสังวรสุโขทัย"><img class="brand-logo" src="S__9207820.jpg" alt="โลโก้โรงพยาบาลศรีสังวรสุโขทัย"></div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow">Stroke fast track · SFT</div>
+        <h2>ภาพรวมการดูแลผู้ป่วยแบบเข้าใจง่ายในหน้าจอเดียว ✨</h2>
+        <p>ติดตามจำนวนผู้ป่วย แนวโน้มรายเดือน การวินิจฉัย การได้รับยา เหตุผลที่ไม่ได้ยา สถานะการรักษา พื้นที่ และพยาบาลผู้รับเคส ครบทุกคอลัมน์ตามไฟล์ SFT SU.xlsx</p>
+        <div class="sync"><span class="dot" id="syncDot"></span><span id="syncText">กำลังเชื่อมต่อข้อมูลจาก Google Sheet…</span></div>
+        <div class="chips" id="qualityChips"></div>
+      </div>
+    </section>
+
+    <section class="kpis" aria-label="สรุปตัวชี้วัด">
+      <div class="card kpi" data-icon="🩺"><div class="kpi-label">ผู้ป่วยทั้งหมด</div><div class="kpi-value" id="kpiTotal">—</div><div class="kpi-note" id="kpiTotalNote">รอข้อมูล</div></div>
+      <div class="card kpi" data-icon="🧠"><div class="kpi-label"><i class="sw" style="background:var(--dx-ischemic)"></i>Ischemic stroke</div><div class="kpi-value" id="kpiIschemic">—</div><div class="kpi-note" id="kpiIschemicNote">—</div></div>
+      <div class="card kpi" data-icon="🩸"><div class="kpi-label"><i class="sw" style="background:var(--dx-hemorrhage)"></i>Hemorrhage</div><div class="kpi-value" id="kpiHemorrhage">—</div><div class="kpi-note" id="kpiHemorrhageNote">—</div></div>
+      <div class="card kpi" data-icon="⏱️"><div class="kpi-label"><i class="sw" style="background:var(--dx-tia)"></i>TIA</div><div class="kpi-value" id="kpiTia">—</div><div class="kpi-note" id="kpiTiaNote">—</div></div>
+      <div class="card kpi" data-icon="💉"><div class="kpi-label">ได้รับ rt-PA</div><div class="kpi-value" id="kpiRtpa">—</div><div class="kpi-note" id="kpiRtpaNote">—</div></div>
+      <div class="card kpi" data-icon="🏥"><div class="kpi-label">Refer for MT</div><div class="kpi-value" id="kpiMt">—</div><div class="kpi-note" id="kpiMtNote">—</div></div>
+      <div class="card kpi" data-icon="🚑"><div class="kpi-label">มาโดย EMS</div><div class="kpi-value" id="kpiEms">—</div><div class="kpi-note" id="kpiEmsNote">—</div></div>
+      <div class="card kpi" data-icon="📅"><div class="kpi-label">วันที่ล่าสุด</div><div class="kpi-value small" id="kpiLatest">—</div><div class="kpi-note" id="kpiLatestNote">วันที่รับผู้ป่วยล่าสุด</div></div>
+    </section>
+
+    <section class="workspace-grid">
+      <aside class="card year-rail" aria-label="ตัวกรองปีงบประมาณ">
+        <div class="year-rail-title">ปีงบประมาณ</div>
+        <div class="year-rail-note">ต.ค. – ก.ย.<br>นับตามวันที่รับ</div>
+        <div class="year-buttons" id="yearButtons"><button class="year-btn active" data-year="">ทั้งหมด</button><div class="year-empty">รอข้อมูล</div></div>
+      </aside>
+
+      <div class="workspace-main">
+        <section class="card toolbar" aria-label="ตัวกรองข้อมูล">
+          <div class="toolbar-head"><h3>ตัวกรองข้อมูล</h3><div style="display:flex;gap:10px;align-items:center"><span id="filterSummary">ยังไม่ได้เลือกตัวกรอง</span><button class="btn btn-soft btn-small" id="clearFilterBtn">ล้างตัวกรอง</button></div></div>
+          <div class="toolbar-grid">
+            <div class="field"><label for="diagnosisFilter">Diagnosis</label><select id="diagnosisFilter"><option value="">ทุกการวินิจฉัย</option></select></div>
+            <div class="field"><label for="treatmentFilter">ได้ยา</label><select id="treatmentFilter"><option value="">ทุกสถานะยา</option></select></div>
+            <div class="field"><label for="reasonFilter">เหตุผลที่ไม่ได้ยา</label><select id="reasonFilter"><option value="">ทุกเหตุผล</option></select></div>
+            <div class="field"><label for="statusFilter">สถานะ</label><select id="statusFilter"><option value="">ทุกสถานะ</option></select></div>
+            <div class="field"><label for="arrivalFilter">มาโดย</label><select id="arrivalFilter"><option value="">ทุกช่องทาง</option></select></div>
+            <div class="field"><label for="districtFilter">อำเภอ</label><select id="districtFilter"><option value="">ทุกอำเภอ</option></select></div>
+            <div class="field"><label for="subdistrictFilter">ตำบล</label><select id="subdistrictFilter"><option value="">ทุกตำบล</option></select></div>
+            <div class="field"><label for="nurseFilter">พยบ</label><select id="nurseFilter"><option value="">ทุกคน</option></select></div>
+            <div class="field"><label for="monthFilter">เดือน</label><select id="monthFilter"><option value="">ทุกเดือน</option></select></div>
+            <div class="field"><label for="searchInput">ค้นหา HN / ชื่อ / คำใดก็ได้</label><input id="searchInput" type="search" placeholder="พิมพ์เพื่อค้นหา…"></div>
+          </div>
+        </section>
+
+        <section class="panels">
+          <article class="card panel span-2">
+            <div class="panel-head"><div><h3>แนวโน้มผู้ป่วยรายเดือน</h3><p id="trendSub">แยกตาม Diagnosis</p></div><div class="legend" id="trendLegend"></div></div>
+            <div class="trend-chart" id="trendChart"></div>
+          </article>
+          <article class="card panel">
+            <div class="panel-head"><div><h3>สัดส่วน Diagnosis</h3><p id="dxSub">จากข้อมูลที่กรอง · คลิกเพื่อกรอง</p></div></div>
+            <div class="dx-body" id="dxPanel"></div>
+          </article>
+
+          <article class="card panel">
+            <div class="panel-head"><div><h3>การได้รับยา</h3><p id="sub-treatment">—</p></div></div>
+            <div class="rank-list" id="rank-treatment"></div>
+          </article>
+          <article class="card panel">
+            <div class="panel-head"><div><h3>เหตุผลที่ไม่ได้ยา</h3><p id="sub-reason">—</p></div></div>
+            <div class="rank-list" id="rank-reason"></div>
+          </article>
+          <article class="card panel">
+            <div class="panel-head"><div><h3>สถานะ</h3><p id="sub-status">—</p></div></div>
+            <div class="rank-list" id="rank-status"></div>
+          </article>
+
+          <article class="card panel">
+            <div class="panel-head"><div><h3>ช่องทางการมาโรงพยาบาล</h3><p id="sub-arrival">—</p></div></div>
+            <div class="rank-list" id="rank-arrival"></div>
+          </article>
+          <article class="card panel">
+            <div class="panel-head"><div><h3>อำเภอ</h3><p id="sub-district">—</p></div></div>
+            <div class="rank-list" id="rank-district"></div>
+          </article>
+          <article class="card panel">
+            <div class="panel-head"><div><h3>ตำบล</h3><p id="sub-subdistrict">—</p></div></div>
+            <div class="rank-list" id="rank-subdistrict"></div>
+          </article>
+
+          <article class="card panel">
+            <div class="panel-head"><div><h3>พยาบาลผู้รับเคส (พยบ)</h3><p id="sub-nurse">—</p></div></div>
+            <div class="rank-list" id="rank-nurse"></div>
+          </article>
+          <article class="card panel span-2">
+            <div class="panel-head"><div><h3>สรุปรายปีงบประมาณ</h3><p>ใช้ตัวกรองอื่นทั้งหมด ยกเว้นปี · คลิกแถวเพื่อเลือกปี</p></div></div>
+            <div class="summary-wrap"><table class="summary-table" id="yearSummary"></table></div>
+          </article>
+        </section>
+
+        <section class="card table-card">
+          <div class="section-head"><h3>รายการผู้ป่วย (ครบทุกคอลัมน์)</h3><span id="tableCount">0 รายการ</span></div>
+          <div class="table-wrap">
+            <table class="patient-table"><thead><tr id="patientHead"></tr></thead><tbody id="patientTable"></tbody></table>
+            <div class="empty hidden" id="tableEmpty"><div class="emoji">🩹</div><div>ไม่พบข้อมูลตามตัวกรองที่เลือก</div></div>
+          </div>
+          <div class="pager">
+            <label>แสดง <select id="pageSize"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option><option value="all">ทั้งหมด</option></select> รายการต่อหน้า</label>
+            <span id="pageInfo">—</span>
+            <div class="pager-btns"><button class="btn btn-soft btn-small" id="prevPage">‹ ก่อนหน้า</button><button class="btn btn-soft btn-small" id="nextPage">ถัดไป ›</button></div>
+          </div>
+        </section>
+      </div>
+    </section>
+    <div class="footer">SFT Stroke Care Dashboard · โรงพยาบาลศรีสังวรสุโขทัย · Designed for fast clinical overview 💠</div>
+  </main>
+
+  <div class="tooltip" id="tooltip" role="tooltip"></div>
+
+  <div class="modal-backdrop hidden" id="importModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+      <div class="modal-head"><div><h3 id="importTitle">นำเข้าข้อมูลจาก Excel 📊</h3><p>ระบบจะตรวจสอบและ upsert ข้อมูลเข้าสู่ Google Sheet</p></div><button class="close" id="closeModalBtn" aria-label="ปิด">×</button></div>
+      <div class="modal-body">
+        <div class="dropzone" id="dropzone">
+          <div class="emoji">📁</div>
+          <strong>ลากไฟล์มาวางที่นี่ หรือเลือกไฟล์ Excel</strong>
+          <small>รองรับ .xlsx, .xls · อ่านข้อมูลทุกชีตที่มีในไฟล์</small>
+          <input class="hidden" id="fileInput" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel">
+          <button class="btn btn-soft" id="chooseFileBtn" style="margin-top:14px">เลือกไฟล์</button>
+          <div class="file-name" id="fileName"></div>
+        </div>
+        <div class="form-grid hidden" id="loginFields">
+          <div class="field"><label for="usernameInput">Username</label><input id="usernameInput" value="stroke" autocomplete="username"></div>
+          <div class="field"><label for="passwordInput">Password</label><input id="passwordInput" type="password" placeholder="กรอกรหัสผ่าน" autocomplete="current-password"></div>
+        </div>
+        <div class="status-box" id="importStatus"></div>
+        <div class="modal-actions"><button class="btn btn-soft" id="cancelImportBtn">ยกเลิก</button><button class="btn btn-primary" id="startImportBtn" disabled>🔐 เข้าสู่ระบบและนำเข้า</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="recordModal">
+    <div class="modal record-modal" role="dialog" aria-modal="true" aria-labelledby="recordTitle">
+      <div class="modal-head"><div><h3 id="recordTitle">หน้าบันทึกข้อมูลผู้ป่วย 📝</h3><p>กรอกข้อมูลแล้วกดบันทึก ระบบจะส่งข้อมูลเข้า Google Sheet ทันที</p></div><button class="close" id="closeRecordBtn" aria-label="ปิด">×</button></div>
+      <div class="modal-body">
+        <p class="record-note">ข้อมูลที่มีเครื่องหมาย * จำเป็นต้องกรอก ระบบจะตรวจสอบสิทธิ์ด้วย Username/Password ก่อนบันทึก</p>
+        <div class="record-grid">
+          <div class="field"><label for="manualDate">วันที่รับผู้ป่วย *</label><input id="manualDate" type="date"></div>
+          <div class="field"><label for="manualYear">ปีงบประมาณ (พ.ศ.) *</label><input id="manualYear" type="number" min="2500" max="2700" placeholder="เช่น 2570"></div>
+          <div class="field"><label for="manualHn">HN ผู้ป่วย *</label><input id="manualHn" type="text" placeholder="กรอก HN"></div>
+          <div class="field"><label for="manualName">ชื่อ-สกุลผู้ป่วย *</label><input id="manualName" type="text" placeholder="กรอกชื่อและนามสกุล"></div>
+          <div class="field"><label for="manualArrival">มาโดย</label><select id="manualArrival"><option value="">เลือกช่องทาง</option><option>Refer</option><option>มาเอง</option><option>EMS</option><option>in hospital</option></select></div>
+          <div class="field"><label for="manualDistrict">อำเภอ</label><input id="manualDistrict" type="text" list="dl-district" placeholder="กรอกอำเภอ"></div>
+          <div class="field"><label for="manualSubdistrict">ตำบล</label><input id="manualSubdistrict" type="text" list="dl-subdistrict" placeholder="กรอกตำบล"></div>
+          <div class="field"><label for="manualDiagnosis">Diagnosis</label><select id="manualDiagnosis"><option value="">เลือก Diagnosis</option><option>Ischemic</option><option>Hemorrhage</option><option>TIA</option><option>non stroke</option></select></div>
+          <div class="field"><label for="manualTreatment">ได้ยา</label><input id="manualTreatment" type="text" list="dl-treatment" placeholder="เช่น rt-PA ศว / ไม่ได้ยา"></div>
+          <div class="field"><label for="manualReason">เหตุผลที่ไม่ได้ยา</label><input id="manualReason" type="text" list="dl-reason" placeholder="กรอกเหตุผล"></div>
+          <div class="field"><label for="manualStatus">สถานะ</label><input id="manualStatus" type="text" list="dl-status" placeholder="เช่น Admit Stroke"></div>
+          <div class="field"><label for="manualNurse">พยบ</label><input id="manualNurse" type="text" list="dl-nurse" placeholder="ชื่อพยาบาล"></div>
+          <div class="field"><label for="recordUsername">Username *</label><input id="recordUsername" value="stroke" autocomplete="username"></div>
+          <div class="field"><label for="recordPassword">Password *</label><input id="recordPassword" type="password" placeholder="กรอกรหัสผ่าน" autocomplete="current-password"></div>
+        </div>
+        <div id="datalists"></div>
+        <div class="status-box" id="recordStatus"></div>
+        <div class="modal-actions"><button class="btn btn-soft" id="cancelRecordBtn">ยกเลิก</button><button class="btn btn-primary" id="saveRecordBtn">🔐 ตรวจสอบและบันทึก</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ใส่ URL Web App ของ Google Apps Script ที่ Deploy แล้วตรงนี้
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbz4OLHZR7SLpMWxsVpKerplntUo3_dQbiOI-v-ZRTwmrOkQcvzDJRunyX77C1cfVlFD/exec';
+
+    const DX = [
+      { key: 'ischemic', label: 'Ischemic', color: 'var(--dx-ischemic)' },
+      { key: 'hemorrhage', label: 'Hemorrhage', color: 'var(--dx-hemorrhage)' },
+      { key: 'tia', label: 'TIA', color: 'var(--dx-tia)' },
+      { key: 'nonstroke', label: 'Non stroke', color: 'var(--dx-nonstroke)' },
+      { key: 'unknown', label: 'อื่น ๆ / ไม่ระบุ', color: 'var(--dx-unknown)' }
+    ];
+    const DX_BY_KEY = Object.fromEntries(DX.map(d => [d.key, d]));
+    const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const TEXT_FIELDS = ['arrival', 'district', 'subdistrict', 'treatment', 'reason', 'status', 'nurse'];
+    const FILTERS = [
+      { id: 'diagnosisFilter', key: 'diagnosis', all: 'ทุกการวินิจฉัย', label: 'Diagnosis' },
+      { id: 'treatmentFilter', key: 'treatment', all: 'ทุกสถานะยา', label: 'ได้ยา' },
+      { id: 'reasonFilter', key: 'reason', all: 'ทุกเหตุผล', label: 'เหตุผล' },
+      { id: 'statusFilter', key: 'status', all: 'ทุกสถานะ', label: 'สถานะ' },
+      { id: 'arrivalFilter', key: 'arrival', all: 'ทุกช่องทาง', label: 'มาโดย' },
+      { id: 'districtFilter', key: 'district', all: 'ทุกอำเภอ', label: 'อำเภอ' },
+      { id: 'subdistrictFilter', key: 'subdistrict', all: 'ทุกตำบล', label: 'ตำบล' },
+      { id: 'nurseFilter', key: 'nurse', all: 'ทุกคน', label: 'พยบ' },
+      { id: 'monthFilter', key: 'month', all: 'ทุกเดือน', label: 'เดือน' }
+    ];
+    const RANKS = [
+      { key: 'treatment', filter: 'treatmentFilter', top: 8 },
+      { key: 'reason', filter: 'reasonFilter', top: 12 },
+      { key: 'status', filter: 'statusFilter', top: 10 },
+      { key: 'arrival', filter: 'arrivalFilter', top: 8 },
+      { key: 'district', filter: 'districtFilter', top: 10 },
+      { key: 'subdistrict', filter: 'subdistrictFilter', top: 10 },
+      { key: 'nurse', filter: 'nurseFilter', top: 10 }
+    ];
+    const COLUMNS = [
+      { key: 'sequence', label: 'ลำดับ', num: true },
+      { key: 'date', label: 'วันที่รับ' },
+      { key: 'fy', label: 'ปีงบ' },
+      { key: 'hn', label: 'HN' },
+      { key: 'name', label: 'ชื่อ-สกุลผู้ป่วย' },
+      { key: 'arrival', label: 'มาโดย' },
+      { key: 'district', label: 'อำเภอ' },
+      { key: 'subdistrict', label: 'ตำบล' },
+      { key: 'diagnosis', label: 'Diagnosis' },
+      { key: 'treatment', label: 'ได้ยา' },
+      { key: 'reason', label: 'เหตุผลที่ไม่ได้ยา' },
+      { key: 'status', label: 'สถานะ' },
+      { key: 'nurse', label: 'พยบ' }
+    ];
+
+    const state = {
+      records: [], filtered: [], year: '', page: 1, pageSize: 50, sortKey: 'date', sortDir: -1,
+      quality: null, lastSync: '', selectedFile: null, importRecords: []
+    };
+    const $ = (id) => document.getElementById(id);
+    const thaiNumber = (value) => new Intl.NumberFormat('th-TH').format(Number(value || 0));
+    const pct = (part, whole) => whole ? (Math.round(part / whole * 1000) / 10).toLocaleString('th-TH') + '%' : '—';
+    const escapeHtml = (value) => String(value == null ? '' : value).replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c]));
+
+    /* ===================== Data preparation ===================== */
+    function apiUrl(params) { return GAS_WEB_APP_URL.replace(/\/?$/, '') + '?' + new URLSearchParams(params).toString(); }
+    function setSync(text, busy) { $('syncText').textContent = text; $('syncDot').classList.toggle('busy', !!busy); }
+    function setStatus(message, type) { const box = $('importStatus'); box.textContent = message; box.className = 'status-box show ' + (type || 'info'); }
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function isoDate(y, m, d) {
+      y = Number(y); m = Number(m); d = Number(d);
+      if (!y || m < 1 || m > 12 || d < 1 || d > 31) return '';
+      return y + '-' + pad2(m) + '-' + pad2(d);
+    }
+    function serialToIso(serial) {
+      if (!(serial > 20000 && serial < 80000)) return '';
+      const d = new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 86400000);
+      return isoDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+    }
+    /** แปลงวันที่ทุกรูปแบบเป็น YYYY-MM-DD (ค.ศ.) รวมถึงค่าที่เคยบันทึกผิดเป็น Excel serial เช่น "46296-01-01" */
+    function parseDateValue(value) {
+      if (typeof value === 'number') return serialToIso(value);
+      const text = String(value == null ? '' : value).trim();
+      if (!text) return '';
+      let m = text.match(/^(\d{5})(?:-0?1-0?1)?(?:[ T].*)?$/);
+      if (m) return serialToIso(Number(m[1]));
+      m = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+      if (m) { let y = Number(m[1]); if (y > 2400) y -= 543; return isoDate(y, m[2], m[3]); }
+      m = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
+      if (m) { let y = Number(m[3]); if (y < 100) y += 2000; if (y > 2400) y -= 543; return isoDate(y, m[2], m[1]); }
+      return '';
+    }
+    function fiscalYearOf(iso) {
+      const y = Number(iso.slice(0, 4)); const m = Number(iso.slice(5, 7));
+      return String(y + 543 + (m >= 10 ? 1 : 0));
+    }
+    function thaiDate(iso, shortYear) {
+      if (!iso) return '—';
+      const [y, m, d] = iso.split('-').map(Number);
+      const be = String(y + 543);
+      return d + ' ' + TH_MONTHS[m - 1] + ' ' + (shortYear ? be.slice(-2) : be);
+    }
+    function thaiMonth(ym, shortYear) {
+      const [y, m] = ym.split('-').map(Number);
+      const be = String(y + 543);
+      return TH_MONTHS[m - 1] + ' ' + (shortYear ? be.slice(-2) : be);
+    }
+    function dxKeyOf(value) {
+      const s = String(value || '').toLowerCase().replace(/[\s_-]/g, '');
+      if (!s) return 'unknown';
+      if (s.startsWith('non')) return 'nonstroke';
+      if (s.includes('isch') || s.includes('infarct')) return 'ischemic';
+      if (s.includes('hemor') || s.includes('haemor') || s === 'ich') return 'hemorrhage';
+      if (s.startsWith('tia')) return 'tia';
+      return 'unknown';
+    }
+    const isRtpa = (r) => /rt\s*-?\s*pa/i.test(r.treatment);
+    const isMt = (r) => /\bmt\b/i.test(r.status);
+    const isEms = (r) => r.arrival.toLowerCase() === 'ems';
+    const isAdmitStroke = (r) => /admit\s*stroke/i.test(r.status);
+    const foldKey = (v) => v.toLowerCase().replace(/[\s.]/g, '');
+
+    function normalizeRecordForView(record) {
+      const r = record || {};
+      const pick = (key) => String(r[key] == null ? '' : r[key]).replace(/\s+/g, ' ').trim();
+      const rawDate = pick('รับผู้ป่วย วันที่');
+      const date = parseDateValue(rawDate);
+      const hnRaw = pick('HN ผู้ป่วย');
+      const name = pick('ชื่อ สกุล ผู้ป่วย');
+      return {
+        sheetYear: pick('ปี'), sequence: pick('ลำดับ'), rawDate, date,
+        dateRepaired: !!date && rawDate.slice(0, 10) !== date,
+        hn: /^\d{1,6}$/.test(hnRaw) ? hnRaw.padStart(7, '0') : hnRaw,
+        hnKey: hnRaw.replace(/\D/g, '').replace(/^0+/, ''),
+        name, nameKey: name.replace(/\s+/g, '').toLowerCase(),
+        arrival: pick('มาโดย'), district: pick('อำเภอ'), subdistrict: pick('ตำบล'),
+        diagnosisRaw: pick('Diagnosis'), treatment: pick('ได้ยา'), reason: pick('เหตุผลที่ไม่ได้ยา'),
+        status: pick('สถานะ'), nurse: pick('พยบ'), sourceSheet: pick('แหล่งชีท'), importedAt: pick('นำเข้าเมื่อ')
+      };
+    }
+
+    /** ตัดแถวที่นำเข้าไฟล์ Excel เดียวกันซ้ำ (ชีต + ลำดับ + วันที่ + HN/ชื่อ ตรงกัน) โดยเก็บเฉพาะรอบที่นำเข้าล่าสุด
+        แถวที่มาจากการนำเข้ารอบเดียวกันจะไม่ถูกรวมกันเอง */
+    function dedupeReimports(rows) {
+      const keyOf = (r, i) => r.sourceSheet && r.date && (r.hnKey || r.nameKey)
+        ? [r.sourceSheet, r.sequence, r.date, r.hnKey || r.nameKey].join('|').toLowerCase()
+        : '#' + i;
+      const newest = new Map();
+      rows.forEach((r, i) => { const k = keyOf(r, i); if (!newest.has(k) || r.importedAt > newest.get(k)) newest.set(k, r.importedAt); });
+      const kept = rows.filter((r, i) => r.importedAt === newest.get(keyOf(r, i)));
+      return { rows: kept, reimported: rows.length - kept.length };
+    }
+
+    /** รวมค่าที่สะกดต่างกันเล็กน้อย (ตัวพิมพ์/ช่องว่าง/จุด) ให้เป็นค่าเดียว โดยใช้รูปที่พบบ่อยที่สุด */
+    function canonicalizeFields(rows) {
+      TEXT_FIELDS.forEach(field => {
+        const groups = new Map();
+        rows.forEach(r => {
+          const v = r[field]; if (!v) return;
+          const k = foldKey(v);
+          if (!groups.has(k)) groups.set(k, new Map());
+          const g = groups.get(k); g.set(v, (g.get(v) || 0) + 1);
+        });
+        const labels = new Map();
+        groups.forEach((variants, k) => {
+          let best = '', bestN = -1;
+          variants.forEach((n, v) => { if (n > bestN) { best = v; bestN = n; } });
+          labels.set(k, best);
+        });
+        rows.forEach(r => { if (r[field]) r[field] = labels.get(foldKey(r[field])); });
+      });
+    }
+
+    /** ตัดรายการที่ถูกบันทึกซ้ำข้ามชีต (วันที่เดียวกัน + HN หรือชื่อเดียวกัน) โดยเก็บแถวที่อยู่ในชีตปีงบประมาณที่ถูกต้อง */
+    function dedupeAcrossSheets(rows) {
+      const ordered = rows.map((r, i) => ({ r, i })).sort((a, b) => {
+        const fa = a.r.sheetYear === a.r.fy ? 0 : 1; const fb = b.r.sheetYear === b.r.fy ? 0 : 1;
+        return fa - fb || a.i - b.i;
+      });
+      const owner = new Map(); const kept = []; let duplicates = 0;
+      ordered.forEach(({ r }) => {
+        const keys = [];
+        if (r.date && r.hnKey) keys.push(r.date + '|h' + r.hnKey);
+        if (r.date && r.nameKey) keys.push(r.date + '|n' + r.nameKey);
+        const sheet = r.sourceSheet || r.sheetYear;
+        if (keys.some(k => owner.has(k) && owner.get(k) !== sheet)) { duplicates += 1; return; }
+        keys.forEach(k => { if (!owner.has(k)) owner.set(k, sheet); });
+        kept.push(r);
+      });
+      return { kept, duplicates };
+    }
+
+    function prepareRecords(rawRecords) {
+      const allRows = rawRecords.map(normalizeRecordForView);
+      const { rows, reimported } = dedupeReimports(allRows);
+      canonicalizeFields(rows);
+      rows.forEach(r => {
+        r.dx = dxKeyOf(r.diagnosisRaw);
+        r.diagnosis = r.dx === 'unknown' ? (r.diagnosisRaw || 'ไม่ระบุ') : DX_BY_KEY[r.dx].label;
+        r.fy = r.date ? fiscalYearOf(r.date) : (r.sheetYear || 'ไม่ระบุ');
+        r.month = r.date ? r.date.slice(0, 7) : '';
+        r.seqNum = Number(r.sequence) || 0;
+        r.search = [r.hn, r.hnKey, r.name, r.arrival, r.district, r.subdistrict, r.diagnosis, r.treatment, r.reason, r.status, r.nurse, r.sourceSheet].join(' ').toLowerCase();
+      });
+      const { kept, duplicates } = dedupeAcrossSheets(rows);
+      kept.sort((a, b) => b.date.localeCompare(a.date) || b.seqNum - a.seqNum);
+      state.quality = {
+        sourceRows: allRows.length, reimported, duplicates, kept: kept.length,
+        repairedDates: rows.filter(r => r.dateRepaired).length,
+        noDate: rows.filter(r => !r.date).length,
+        noDiagnosis: kept.filter(r => !r.diagnosisRaw).length
+      };
+      return kept;
+    }
+
+    /* ===================== Loading ===================== */
+    function loadDashboard() {
+      if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.indexOf('PASTE_') === 0) { setSync('กรุณาใส่ URL ของ GAS ในตัวแปร GAS_WEB_APP_URL', false); render(); return; }
+      setSync('กำลังซิงก์ข้อมูลจาก Google Sheet…', true);
+      const callback = '__sftDashboard_' + Date.now(); let finished = false;
+      const script = document.createElement('script'); script.async = true;
+      const cleanup = () => { if (script.parentNode) script.parentNode.removeChild(script); try { delete window[callback]; } catch (e) { window[callback] = undefined; } };
+      const timer = setTimeout(() => { if (!finished) { finished = true; cleanup(); setSync('เชื่อมต่อ GAS ไม่สำเร็จ กรุณาตรวจสอบ URL/สิทธิ์ Web App', false); } }, 30000);
+      window[callback] = (payload) => {
+        if (finished) return; finished = true; clearTimeout(timer); cleanup();
+        if (!payload || !payload.ok) { setSync((payload && payload.message) || 'โหลดข้อมูลไม่สำเร็จ', false); return; }
+        state.records = prepareRecords(payload.records || []);
+        state.lastSync = payload.generatedAt || '';
+        fillFilters(); fillDatalists(); state.page = 1; render();
+        setSync('เชื่อมต่อแล้ว · อัปเดต ' + (state.lastSync || '-'));
+      };
+      script.onerror = () => { if (finished) return; finished = true; clearTimeout(timer); cleanup(); setSync('โหลดข้อมูลจาก GAS ไม่สำเร็จ', false); };
+      script.src = apiUrl({ action: 'dashboard', callback: callback, t: Date.now() });
+      document.body.appendChild(script);
+    }
+
+    /* ===================== Filters ===================== */
+    function countBy(rows, key) { const m = new Map(); rows.forEach(r => { const v = r[key]; if (v) m.set(v, (m.get(v) || 0) + 1); }); return m; }
+    function fillSelect(id, options, allLabel) {
+      const select = $(id); const current = select.value;
+      select.innerHTML = '';
+      const first = document.createElement('option'); first.value = ''; first.textContent = allLabel; select.appendChild(first);
+      options.forEach(o => { const opt = document.createElement('option'); opt.value = o.value; opt.textContent = o.label; select.appendChild(opt); });
+      select.value = options.some(o => o.value === current) ? current : '';
+    }
+    function fillFilters() {
+      FILTERS.forEach(f => {
+        if (f.key === 'month') return fillMonthFilter();
+        if (f.key === 'diagnosis') {
+          const counts = countBy(state.records, 'dx');
+          return fillSelect(f.id, DX.filter(d => counts.has(d.key)).map(d => ({ value: d.key, label: d.label + ' (' + thaiNumber(counts.get(d.key)) + ')' })), f.all);
+        }
+        const counts = countBy(state.records, f.key);
+        const values = [...counts.keys()].sort((a, b) => a.localeCompare(b, 'th'));
+        fillSelect(f.id, values.map(v => ({ value: v, label: v + ' (' + thaiNumber(counts.get(v)) + ')' })), f.all);
+      });
+    }
+    function fillMonthFilter() {
+      const rows = state.year ? state.records.filter(r => r.fy === state.year) : state.records;
+      const months = [...new Set(rows.map(r => r.month).filter(Boolean))].sort().reverse();
+      fillSelect('monthFilter', months.map(m => ({ value: m, label: thaiMonth(m) })), 'ทุกเดือน');
+    }
+    function fillDatalists() {
+      const lists = ['district', 'subdistrict', 'treatment', 'reason', 'status', 'nurse'].map(key => {
+        const values = [...countBy(state.records, key).keys()].sort((a, b) => a.localeCompare(b, 'th'));
+        return '<datalist id="dl-' + key + '">' + values.map(v => '<option value="' + escapeHtml(v) + '">').join('') + '</datalist>';
+      });
+      $('datalists').innerHTML = lists.join('');
+    }
+    function currentCriteria() { const c = {}; FILTERS.forEach(f => { c[f.key] = $(f.id).value; }); return c; }
+    function matches(r, c, search, ignoreYear) {
+      if (!ignoreYear && state.year && r.fy !== state.year) return false;
+      if (c.diagnosis && r.dx !== c.diagnosis) return false;
+      for (const key of TEXT_FIELDS) { if (c[key] && r[key] !== c[key]) return false; }
+      if (c.month && r.month !== c.month) return false;
+      if (search && !r.search.includes(search)) return false;
+      return true;
+    }
+    function setYearFilter(year) { state.year = year; fillMonthFilter(); state.page = 1; render(); }
+    function toggleFilter(id, value) { const select = $(id); select.value = select.value === value ? '' : value; state.page = 1; render(); }
+    function clearFilters() { FILTERS.forEach(f => { $(f.id).value = ''; }); $('searchInput').value = ''; setYearFilter(''); }
+
+    /* ===================== Render ===================== */
+    function render() {
+      const c = currentCriteria(); const search = $('searchInput').value.trim().toLowerCase();
+      state.filtered = state.records.filter(r => matches(r, c, search, false));
+      const allYears = state.records.filter(r => matches(r, c, search, true));
+      renderQuality(); renderYearRail(allYears); renderKpis(state.filtered); renderTrend(state.filtered);
+      renderDiagnosis(state.filtered); RANKS.forEach(cfg => renderRank(cfg, state.filtered));
+      renderYearSummary(allYears); renderTable(); renderFilterSummary(c, search);
+    }
+
+    function renderQuality() {
+      const q = state.quality; const box = $('qualityChips');
+      if (!q) { box.innerHTML = ''; return; }
+      const chips = [
+        '<span class="chip" title="จำนวนแถวที่อ่านได้จาก Google Sheet">📄 ข้อมูลต้นทาง <b>' + thaiNumber(q.sourceRows) + '</b> แถว</span>',
+        '<span class="chip" title="ผู้ป่วยวันที่และ HN/ชื่อเดียวกันที่ถูกบันทึกซ้ำในชีตปีอื่น เช่น เดือน ต.ค. ที่อยู่ทั้งในชีตปีเก่าและปีใหม่">🔁 ตัดรายการซ้ำข้ามชีต <b>' + thaiNumber(q.duplicates) + '</b></span>',
+        '<span class="chip">🧾 วิเคราะห์ <b>' + thaiNumber(q.kept) + '</b> ราย</span>',
+        '<span class="chip">📅 ปีงบประมาณนับตามวันที่รับ (1 ต.ค. – 30 ก.ย.)</span>'
+      ];
+      if (q.reimported) chips.push('<span class="chip warn" title="แถวเดียวกัน (ชีต + ลำดับ + วันที่ + HN) ถูกนำเข้ามากกว่าหนึ่งครั้งใน Google Sheet หน้านี้นับเฉพาะแถวที่นำเข้าล่าสุด — ล้างใน Sheet ได้ด้วยฟังก์ชัน removeDuplicateRows ใน Code.gs">♻️ ไม่นับแถวที่นำเข้าซ้ำ <b>' + thaiNumber(q.reimported) + '</b> แถว</span>');
+      if (q.repairedDates) chips.push('<span class="chip warn" title="วันที่ใน Google Sheet ถูกบันทึกเป็นเลข Excel serial (เช่น 46296-01-01) หน้านี้แปลงให้อัตโนมัติ — แก้ใน Sheet ได้ด้วยฟังก์ชัน removeDuplicateRows ใน Code.gs">🛠️ แปลงวันที่ผิดรูปแบบอัตโนมัติ <b>' + thaiNumber(q.repairedDates) + '</b> แถว</span>');
+      if (q.noDate) chips.push('<span class="chip warn">⚠️ ไม่มีวันที่ <b>' + thaiNumber(q.noDate) + '</b> แถว</span>');
+      if (q.noDiagnosis) chips.push('<span class="chip warn">⚠️ ไม่ระบุ Diagnosis <b>' + thaiNumber(q.noDiagnosis) + '</b> ราย</span>');
+      box.innerHTML = chips.join('');
+    }
+
+    function allFiscalYears() { return [...new Set(state.records.map(r => r.fy))].sort((a, b) => Number(b) - Number(a)); }
+
+    function renderYearRail(rows) {
+      const box = $('yearButtons'); const years = allFiscalYears();
+      if (!years.length) { box.innerHTML = '<button class="year-btn active" data-year="">ทั้งหมด</button><div class="year-empty">รอข้อมูล</div>'; return; }
+      const counts = countBy(rows, 'fy');
+      const button = (year, label, n) => '<button class="year-btn' + (state.year === year ? ' active' : '') + '" data-year="' + escapeHtml(year) + '"><span>' + escapeHtml(label) + '</span><small>' + thaiNumber(n) + ' ราย</small></button>';
+      box.innerHTML = button('', 'ทั้งหมด', rows.length) + years.map(y => button(y, y, counts.get(y) || 0)).join('');
+    }
+
+    function renderKpis(rows) {
+      const n = rows.length; const byDx = countBy(rows, 'dx');
+      const isch = byDx.get('ischemic') || 0, hem = byDx.get('hemorrhage') || 0, tia = byDx.get('tia') || 0, non = byDx.get('nonstroke') || 0;
+      const stroke = isch + hem + tia;
+      $('kpiTotal').textContent = thaiNumber(n);
+      $('kpiTotalNote').textContent = n ? 'Stroke ' + thaiNumber(stroke) + ' · Non stroke ' + thaiNumber(non) : (state.records.length ? 'ไม่พบข้อมูลตามตัวกรอง' : 'ยังไม่มีข้อมูล');
+      $('kpiIschemic').textContent = thaiNumber(isch); $('kpiIschemicNote').textContent = pct(isch, n) + ' ของผู้ป่วยทั้งหมด';
+      $('kpiHemorrhage').textContent = thaiNumber(hem); $('kpiHemorrhageNote').textContent = pct(hem, n) + ' ของผู้ป่วยทั้งหมด';
+      $('kpiTia').textContent = thaiNumber(tia); $('kpiTiaNote').textContent = pct(tia, n) + ' ของผู้ป่วยทั้งหมด';
+
+      const rtpa = rows.filter(isRtpa); const rtpaIsch = rtpa.filter(r => r.dx === 'ischemic').length;
+      const sites = [...countBy(rtpa, 'treatment').entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + thaiNumber(v)).join(' · ');
+      $('kpiRtpa').textContent = thaiNumber(rtpa.length);
+      $('kpiRtpaNote').textContent = isch ? pct(rtpaIsch, isch) + ' ของ Ischemic' + (sites ? ' · ' + sites : '') : '—';
+
+      const mt = rows.filter(isMt); const mtRtpa = mt.filter(r => isRtpa(r) || (/ได้\s*rt/i.test(r.status) && !/ไม่ได้/.test(r.status))).length;
+      $('kpiMt').textContent = thaiNumber(mt.length);
+      $('kpiMtNote').textContent = mt.length ? 'ได้ rt-PA ร่วม ' + thaiNumber(mtRtpa) + ' · ไม่ได้ ' + thaiNumber(mt.length - mtRtpa) : 'ยังไม่มีเคส refer for MT';
+
+      const ems = rows.filter(isEms).length;
+      $('kpiEms').textContent = thaiNumber(ems); $('kpiEmsNote').textContent = pct(ems, n) + ' ของผู้ป่วยทั้งหมด';
+
+      const latest = rows.reduce((max, r) => r.date > max ? r.date : max, '');
+      const earliest = rows.reduce((min, r) => r.date && (!min || r.date < min) ? r.date : min, '');
+      $('kpiLatest').textContent = latest ? thaiDate(latest) : '—';
+      $('kpiLatestNote').textContent = earliest ? 'ช่วงข้อมูล ' + thaiDate(earliest, true) + ' – ' + thaiDate(latest, true) : 'วันที่รับผู้ป่วยล่าสุด';
+    }
+
+    function niceScale(max) {
+      const raw = Math.max(1, max) / 4; const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+      let step = [1, 2, 2.5, 5, 10].map(m => m * pow).find(s => s >= raw) || pow * 10;
+      step = Math.max(1, Math.round(step));
+      const top = Math.max(step, Math.ceil(max / step) * step); const ticks = [];
+      for (let v = 0; v <= top; v += step) ticks.push(v);
+      return { top, ticks };
+    }
+    function monthsForTrend(rows) {
+      if (state.year && /^\d{4}$/.test(state.year)) {
+        const ce = Number(state.year) - 543; const out = [];
+        for (let i = 0; i < 12; i += 1) { const m = (9 + i) % 12 + 1; out.push((m >= 10 ? ce - 1 : ce) + '-' + pad2(m)); }
+        return out;
+      }
+      const ms = rows.map(r => r.month).filter(Boolean).sort();
+      if (!ms.length) return [];
+      const out = []; let [y, m] = ms[0].split('-').map(Number); const [ey, em] = ms[ms.length - 1].split('-').map(Number);
+      while (y < ey || (y === ey && m <= em)) { out.push(y + '-' + pad2(m)); m += 1; if (m > 12) { m = 1; y += 1; } }
+      return out;
+    }
+    function topRoundedPath(x, y, w, h, r) {
+      r = Math.min(r, h, w / 2);
+      return 'M' + x + ' ' + (y + h) + 'V' + (y + r) + 'Q' + x + ' ' + y + ' ' + (x + r) + ' ' + y + 'H' + (x + w - r) + 'Q' + (x + w) + ' ' + y + ' ' + (x + w) + ' ' + (y + r) + 'V' + (y + h) + 'Z';
+    }
+    function tipRows(items, total) {
+      return items.map(d => '<div class="tip-row"><span><i class="sw" style="background:' + d.color + '"></i>' + escapeHtml(d.label) + '</span><b>' + thaiNumber(d.n) + '</b></div>').join('') +
+        (total != null ? '<div class="tip-row" style="margin-top:3px;border-top:1px solid var(--line);padding-top:3px"><span>รวม</span><b>' + thaiNumber(total) + ' ราย</b></div>' : '');
+    }
+
+    function renderTrend(rows) {
+      const box = $('trendChart'); const months = monthsForTrend(rows);
+      const present = DX.filter(d => rows.some(r => r.dx === d.key));
+      $('trendLegend').innerHTML = present.map(d => '<span><i class="sw" style="background:' + d.color + '"></i>' + d.label + '</span>').join('');
+      $('trendSub').textContent = state.year ? 'ปีงบประมาณ ' + state.year + ' (ต.ค. – ก.ย.) · แยกตาม Diagnosis' : (months.length ? thaiMonth(months[0]) + ' – ' + thaiMonth(months[months.length - 1]) + ' · แยกตาม Diagnosis' : 'แยกตาม Diagnosis');
+      if (!months.length) { box.innerHTML = '<div class="empty">ยังไม่มีข้อมูล</div>'; return; }
+
+      const idx = new Map(months.map((m, i) => [m, i]));
+      const counts = months.map(() => Object.fromEntries(DX.map(d => [d.key, 0])));
+      rows.forEach(r => { const i = idx.get(r.month); if (i != null) counts[i][r.dx] += 1; });
+      const totals = counts.map(c => DX.reduce((s, d) => s + c[d.key], 0));
+
+      const W = Math.max(300, Math.floor(box.clientWidth || 600)); const H = 260;
+      const P = { l: 38, r: 8, t: 22, b: 34 }; const pw = W - P.l - P.r; const ph = H - P.t - P.b;
+      const { top, ticks } = niceScale(Math.max(...totals));
+      const yOf = v => P.t + ph - v / top * ph;
+      const band = pw / months.length; const bw = Math.max(2, Math.min(24, band * 0.64));
+      const stepOptions = [1, 2, 3, 4, 6, 12]; const labelStep = stepOptions.find(s => s * band >= 46) || 12;
+      let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="กราฟจำนวนผู้ป่วยรายเดือนแยกตาม Diagnosis">';
+      ticks.forEach(t => {
+        const y = yOf(t).toFixed(1);
+        svg += '<line class="' + (t === 0 ? 'axis' : 'grid') + '" x1="' + P.l + '" x2="' + (W - P.r) + '" y1="' + y + '" y2="' + y + '"/>';
+        svg += '<text class="tick" x="' + (P.l - 8) + '" y="' + (Number(y) + 4) + '" text-anchor="end">' + thaiNumber(t) + '</text>';
+      });
+      months.forEach((m, i) => {
+        const x0 = P.l + band * i + (band - bw) / 2; let cursor = yOf(0);
+        const visible = DX.filter(d => counts[i][d.key] > 0);
+        visible.forEach((d, j) => {
+          const h = counts[i][d.key] / top * ph; const gap = j === 0 ? 0 : 2; const segH = h - gap;
+          if (segH > 0.4) {
+            svg += j === visible.length - 1
+              ? '<path d="' + topRoundedPath(x0, cursor - h, bw, segH, 4) + '" style="fill:' + d.color + '"/>'
+              : '<rect x="' + x0 + '" y="' + (cursor - h) + '" width="' + bw + '" height="' + segH + '" style="fill:' + d.color + '"/>';
+          }
+          cursor -= h;
+        });
+        if (months.length <= 13 && totals[i] > 0) svg += '<text class="cap" x="' + (x0 + bw / 2) + '" y="' + (yOf(totals[i]) - 6) + '" text-anchor="middle">' + thaiNumber(totals[i]) + '</text>';
+        const [yy, mm] = m.split('-').map(Number);
+        const showLabel = months.length <= 13 ? (i % labelStep === 0) : ((mm - 10 + 12) % labelStep === 0);
+        if (showLabel) {
+          const label = months.length <= 13 ? TH_MONTHS[mm - 1] : (TH_MONTHS[mm - 1] + ' ' + String(yy + 543).slice(-2));
+          svg += '<text class="tick" x="' + (P.l + band * i + band / 2) + '" y="' + (H - P.b + 18) + '" text-anchor="middle">' + label + '</text>';
+        }
+        const tip = '<strong>' + thaiMonth(m) + '</strong>' + tipRows(DX.filter(d => counts[i][d.key] > 0).map(d => ({ color: d.color, label: d.label, n: counts[i][d.key] })), totals[i]);
+        svg += '<rect class="hit" x="' + (P.l + band * i) + '" y="' + P.t + '" width="' + band + '" height="' + ph + '" data-tip="' + escapeHtml(tip) + '"/>';
+      });
+      box.innerHTML = svg + '</svg>';
+    }
+
+    function renderDiagnosis(rows) {
+      const n = rows.length; const byDx = countBy(rows, 'dx'); const active = $('diagnosisFilter').value;
+      const items = DX.map(d => ({ ...d, n: byDx.get(d.key) || 0 })).filter(d => d.n > 0);
+      if (!n) { $('dxPanel').innerHTML = '<div class="seg-bar"><div class="seg empty" style="flex:1"></div></div><div class="empty">ยังไม่มีข้อมูล</div>'; return; }
+      const bar = '<div class="seg-bar" role="img" aria-label="สัดส่วน Diagnosis">' + items.map(d => {
+        const share = d.n / n * 100; const printed = share >= 11;
+        d.printed = printed;
+        return '<div class="seg" style="flex:' + d.n + ' 1 0;background:' + d.color + ';color:var(--on-' + d.key + ')" data-tip="' + escapeHtml('<strong>' + escapeHtml(d.label) + '</strong>' + thaiNumber(d.n) + ' ราย · ' + pct(d.n, n)) + '">' + (printed ? pct(d.n, n) : '') + '</div>';
+      }).join('') + '</div>';
+      const list = '<div class="dx-list">' + items.map(d => '<button type="button" class="dx-row' + (active === d.key ? ' active' : '') + '" data-filter="diagnosisFilter" data-value="' + d.key + '"><i class="sw" style="background:' + d.color + '"></i><span>' + escapeHtml(d.label) + '</span><b>' + thaiNumber(d.n) + ' ราย</b><span class="pct">' + (d.printed ? '' : pct(d.n, n)) + '</span></button>').join('') + '</div>';
+      const stroke = (byDx.get('ischemic') || 0) + (byDx.get('hemorrhage') || 0) + (byDx.get('tia') || 0);
+      const admit = rows.filter(isAdmitStroke).length;
+      const total = '<div class="dx-total">Stroke (Ischemic + Hemorrhage + TIA) <b>' + thaiNumber(stroke) + '</b> ราย · ' + pct(stroke, n) + '<br>Admit Stroke unit <b>' + thaiNumber(admit) + '</b> ราย · ' + pct(admit, n) + '</div>';
+      $('dxPanel').innerHTML = bar + list + total;
+    }
+
+    function renderRank(cfg, rows) {
+      const counts = countBy(rows, cfg.key); const blank = rows.filter(r => !r[cfg.key]).length; const active = $(cfg.filter).value;
+      let items = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'th'));
+      let other = null;
+      if (items.length > cfg.top) { const rest = items.slice(cfg.top - 1); other = { name: 'อื่น ๆ (' + rest.length + ' รายการ)', n: rest.reduce((s, x) => s + x[1], 0), names: rest.map(x => x[0] + ' ' + thaiNumber(x[1])) }; items = items.slice(0, cfg.top - 1); }
+      const max = Math.max(1, ...items.map(x => x[1]), other ? other.n : 0); const n = rows.length;
+      const inner = (name, count) => '<span class="bar-name">' + escapeHtml(name) + '</span><span class="bar-track"><span class="bar-fill" style="width:' + (count / max * 100).toFixed(1) + '%"></span></span><span class="bar-count">' + thaiNumber(count) + '</span><span class="bar-pct">' + pct(count, n) + '</span>';
+      let html = items.map(([name, count]) => {
+        const tip = '<strong>' + escapeHtml(name) + '</strong>' + thaiNumber(count) + ' ราย · ' + pct(count, n) + '<br><span class="muted">' + (active === name ? 'คลิกเพื่อยกเลิกตัวกรอง' : 'คลิกเพื่อกรอง') + '</span>';
+        return '<button type="button" class="bar-row' + (active === name ? ' active' : '') + '" data-filter="' + cfg.filter + '" data-value="' + escapeHtml(name) + '" data-tip="' + escapeHtml(tip) + '">' + inner(name, count) + '</button>';
+      }).join('');
+      if (other) html += '<div class="bar-row is-other" data-tip="' + escapeHtml('<strong>อื่น ๆ</strong>' + other.names.map(escapeHtml).join('<br>')) + '">' + inner(other.name, other.n) + '</div>';
+      $('rank-' + cfg.key).innerHTML = html || '<div class="empty">ยังไม่มีข้อมูล</div>';
+      $('sub-' + cfg.key).textContent = thaiNumber(counts.size) + ' ค่า' + (blank ? ' · ไม่ระบุ ' + thaiNumber(blank) + ' ราย' : '') + ' · คลิกเพื่อกรอง';
+    }
+
+    function renderYearSummary(rows) {
+      const years = allFiscalYears(); const table = $('yearSummary');
+      if (!years.length) { table.innerHTML = '<tbody><tr><td class="empty">ยังไม่มีข้อมูล</td></tr></tbody>'; return; }
+      const stats = (list) => {
+        const isch = list.filter(r => r.dx === 'ischemic').length; const rtpa = list.filter(isRtpa);
+        return [list.length, isch, list.filter(r => r.dx === 'hemorrhage').length, list.filter(r => r.dx === 'tia').length, list.filter(r => r.dx === 'nonstroke').length,
+          rtpa.length, pct(rtpa.filter(r => r.dx === 'ischemic').length, isch), list.filter(isEms).length, list.filter(isMt).length, list.filter(isAdmitStroke).length];
+      };
+      const head = ['ปีงบประมาณ', 'ผู้ป่วยทั้งหมด', 'Ischemic', 'Hemorrhage', 'TIA', 'Non stroke', 'ได้ rt-PA', 'rt-PA / Ischemic', 'EMS', 'Refer for MT', 'Admit Stroke'];
+      const cells = (vals) => vals.map(v => '<td class="num">' + (typeof v === 'number' ? thaiNumber(v) : v) + '</td>').join('');
+      table.innerHTML = '<thead><tr>' + head.map((h, i) => '<th' + (i ? ' class="num"' : '') + '>' + h + '</th>').join('') + '</tr></thead><tbody>' +
+        years.map(y => '<tr data-year="' + escapeHtml(y) + '" class="' + (state.year === y ? 'active' : '') + '"><td>' + escapeHtml(y) + '</td>' + cells(stats(rows.filter(r => r.fy === y))) + '</tr>').join('') +
+        '</tbody><tfoot><tr><td>รวมทุกปี</td>' + cells(stats(rows)) + '</tr></tfoot>';
+    }
+
+    function sortValue(r, key) {
+      if (key === 'sequence') return r.seqNum;
+      if (key === 'date') return r.date || '';
+      return String(r[key] || '');
+    }
+    function sortedRows() {
+      const key = state.sortKey; const dir = state.sortDir;
+      return [...state.filtered].sort((a, b) => {
+        const va = sortValue(a, key), vb = sortValue(b, key);
+        if (typeof va === 'number') { if (va !== vb) return (va - vb) * dir; }
+        else if (va !== vb) { if (!va) return 1; if (!vb) return -1; return va.localeCompare(vb, 'th') * dir; }
+        return b.date.localeCompare(a.date) || b.seqNum - a.seqNum;
+      });
+    }
+    function renderTableHead() {
+      $('patientHead').innerHTML = COLUMNS.map(c => '<th class="sortable' + (c.num ? ' num' : '') + (state.sortKey === c.key ? ' sorted' : '') + '" data-sort="' + c.key + '">' + c.label + '<span class="arrow">' + (state.sortKey === c.key ? (state.sortDir > 0 ? '▲' : '▼') : '↕') + '</span></th>').join('');
+    }
+    function diagnosisPill(r) { const d = DX_BY_KEY[r.dx]; return '<span class="pill"><i class="sw" style="background:' + d.color + '"></i>' + escapeHtml(r.diagnosis) + '</span>'; }
+    function treatmentPill(r) { return '<span class="pill' + (isRtpa(r) ? ' green' : '') + '">' + escapeHtml(r.treatment || 'ไม่ระบุ') + '</span>'; }
+    function renderTable() {
+      renderTableHead();
+      const total = state.filtered.length; const size = state.pageSize === 'all' ? Math.max(total, 1) : Number(state.pageSize);
+      const pages = Math.max(1, Math.ceil(total / size)); state.page = Math.min(Math.max(1, state.page), pages);
+      const start = (state.page - 1) * size; const rows = sortedRows().slice(start, start + size);
+      $('tableCount').textContent = thaiNumber(total) + ' รายการตามตัวกรอง';
+      $('pageInfo').textContent = total ? 'แสดง ' + thaiNumber(start + 1) + '–' + thaiNumber(start + rows.length) + ' จาก ' + thaiNumber(total) + ' · หน้า ' + state.page + '/' + pages : 'ไม่มีข้อมูล';
+      $('prevPage').disabled = state.page <= 1; $('nextPage').disabled = state.page >= pages;
+      $('tableEmpty').classList.toggle('hidden', total !== 0);
+      $('patientTable').innerHTML = rows.map(r => '<tr title="' + escapeHtml('ที่มา: ' + (r.sourceSheet || '-')) + '">' +
+        '<td class="num">' + escapeHtml(r.sequence || '—') + '</td>' +
+        '<td>' + (r.date ? thaiDate(r.date) : '<span class="muted">' + escapeHtml(r.rawDate || '—') + '</span>') + '</td>' +
+        '<td>' + escapeHtml(r.fy) + '</td>' +
+        '<td>' + escapeHtml(r.hn || '—') + '</td>' +
+        '<td class="patient">' + escapeHtml(r.name || 'ไม่ระบุชื่อ') + '</td>' +
+        '<td>' + escapeHtml(r.arrival || '—') + '</td>' +
+        '<td>' + escapeHtml(r.district || '—') + '</td>' +
+        '<td>' + escapeHtml(r.subdistrict || '—') + '</td>' +
+        '<td>' + diagnosisPill(r) + '</td>' +
+        '<td>' + treatmentPill(r) + '</td>' +
+        '<td>' + escapeHtml(r.reason || '—') + '</td>' +
+        '<td>' + escapeHtml(r.status || '—') + '</td>' +
+        '<td>' + escapeHtml(r.nurse || '—') + '</td></tr>').join('');
+    }
+
+    function renderFilterSummary(c, search) {
+      const parts = [];
+      if (state.year) parts.push('ปีงบ ' + state.year);
+      FILTERS.forEach(f => {
+        const select = $(f.id); select.classList.toggle('is-set', !!c[f.key]);
+        if (c[f.key]) parts.push(f.label + ': ' + (f.key === 'diagnosis' ? DX_BY_KEY[c[f.key]].label : f.key === 'month' ? thaiMonth(c[f.key]) : c[f.key]));
+      });
+      if (search) parts.push('ค้นหา "' + search + '"');
+      $('filterSummary').textContent = parts.length ? parts.join(' · ') : 'ยังไม่ได้เลือกตัวกรอง';
+    }
+
+    /* ===================== Tooltip ===================== */
+    const tooltip = $('tooltip');
+    function placeTooltip(x, y) {
+      const w = tooltip.offsetWidth, h = tooltip.offsetHeight; let left = x + 14, top = y + 14;
+      if (left + w > window.innerWidth - 8) left = x - w - 14;
+      if (top + h > window.innerHeight - 8) top = y - h - 14;
+      tooltip.style.left = Math.max(8, left) + 'px'; tooltip.style.top = Math.max(8, top) + 'px';
+    }
+    document.addEventListener('mouseover', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (!t) { tooltip.classList.remove('show'); return; } tooltip.innerHTML = t.getAttribute('data-tip'); tooltip.classList.add('show'); placeTooltip(e.clientX, e.clientY); });
+    document.addEventListener('mousemove', e => { if (tooltip.classList.contains('show')) placeTooltip(e.clientX, e.clientY); });
+    document.addEventListener('focusin', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (!t) return; tooltip.innerHTML = t.getAttribute('data-tip'); tooltip.classList.add('show'); const r = t.getBoundingClientRect(); placeTooltip(r.right - 20, r.top + r.height / 2); });
+    document.addEventListener('focusout', () => tooltip.classList.remove('show'));
+    document.addEventListener('scroll', () => tooltip.classList.remove('show'), true);
+
+    /* ===================== Import (Excel → GAS) ===================== */
+    function openModal() { $('importModal').classList.remove('hidden'); }
+    function closeModal() { $('importModal').classList.add('hidden'); resetImportModal(); }
+    function resetImportModal() { state.selectedFile = null; state.importRecords = []; $('fileInput').value = ''; $('fileName').textContent = ''; $('loginFields').classList.add('hidden'); $('startImportBtn').disabled = true; $('startImportBtn').textContent = '🔐 เข้าสู่ระบบและนำเข้า'; $('importStatus').className = 'status-box'; $('importStatus').textContent = ''; }
+    function chooseFile(file) { if (!file) return; if (!/\.(xlsx|xls)$/i.test(file.name)) { setStatus('กรุณาเลือกไฟล์ .xlsx หรือ .xls เท่านั้น', 'error'); return; } state.selectedFile = file; $('fileName').textContent = 'เลือกแล้ว: ' + file.name; $('loginFields').classList.remove('hidden'); $('startImportBtn').disabled = false; setStatus('ไฟล์พร้อมตรวจสอบและนำเข้า', 'info'); }
+    /** อ่านค่าเซลล์: ตัวเลขใช้ค่าดิบ (กัน HN ถูกจัดรูปแบบเป็นวันที่) ส่วนข้อความใช้ค่าตามที่พิมพ์ */
+    function cellText(cell) {
+      if (!cell || cell.v == null) return '';
+      if (cell.t === 'n') return String(cell.v);
+      if (cell.t === 'd' && cell.v instanceof Date) return isoDate(cell.v.getFullYear(), cell.v.getMonth() + 1, cell.v.getDate());
+      return String(cell.v).replace(/\s+/g, ' ').trim();
+    }
+    async function readExcelFile(file) {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: 'array', cellDates: false });
+      const records = [];
+      workbook.SheetNames.forEach(sheetName => {
+        const sheet = workbook.Sheets[sheetName];
+        if (!sheet || !sheet['!ref']) return;
+        const range = XLSX.utils.decode_range(sheet['!ref']);
+        const yearMatch = String(sheetName).match(/(25\d{2}|20\d{2})/);
+        const year = yearMatch ? yearMatch[1] : '';
+        for (let r = range.s.r + 1; r <= range.e.r; r += 1) {
+          const cellAt = (c) => sheet[XLSX.utils.encode_cell({ r: r, c: c })];
+          const values = Array.from({ length: 12 }, (_, c) => cellText(cellAt(c)));
+          if (!values.some(Boolean)) continue;
+          const dateCell = cellAt(1);
+          const record = {
+            year: year, sequence: values[0],
+            date: normalizeImportDate(dateCell && dateCell.t === 'n' ? dateCell.v : values[1]),
+            hn: values[2], name: values[3], arrival: values[4], district: values[5], subdistrict: values[6],
+            diagnosis: values[7], treatment: values[8], reason: values[9], status: values[10], nurse: values[11],
+            sourceSheet: sheetName
+          };
+          if (!record.date || (!record.hn && !record.name)) continue;
+          records.push(record);
+        }
+      });
+      return records;
+    }
+    function normalizeImportDate(value) { return parseDateValue(value); }
+    async function startImport() {
+      if (!state.selectedFile) return;
+      const username = $('usernameInput').value.trim(); const password = $('passwordInput').value;
+      if (!username || !password) { setStatus('กรุณากรอก Username และ Password', 'error'); return; }
+      if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.indexOf('PASTE_') === 0) { setStatus('ยังไม่ได้ใส่ URL ของ GAS ในไฟล์ HTML', 'error'); return; }
+      const button = $('startImportBtn'); button.disabled = true; button.textContent = 'กำลังตรวจสอบไฟล์…';
+      setStatus('กำลังอ่านข้อมูลจากทุกชีตในไฟล์ Excel', 'info');
+      try {
+        const records = await readExcelFile(state.selectedFile);
+        if (!records.length) throw new Error('ไม่พบแถวข้อมูลที่มีวันที่ และ HN/ชื่อผู้ป่วย');
+        state.importRecords = records;
+        const bySheet = records.reduce((m, r) => { m[r.sourceSheet] = (m[r.sourceSheet] || 0) + 1; return m; }, {});
+        setStatus('พบ ' + thaiNumber(records.length) + ' รายการ (' + Object.entries(bySheet).map(([k, v]) => k + ' ' + thaiNumber(v)).join(' · ') + ') · กำลังส่งเข้า Google Sheet…', 'info');
+        submitRecordsToGas(records, username, password, { buttonId: 'startImportBtn', buttonText: '🔐 เข้าสู่ระบบและนำเข้า', statusFn: setStatus, closeFn: closeModal });
+      } catch (error) {
+        button.disabled = false; button.textContent = '🔐 เข้าสู่ระบบและนำเข้า';
+        setStatus(error.message || 'อ่านไฟล์ไม่สำเร็จ', 'error');
+      }
+    }
+    function submitRecordsToGas(records, username, password, options) {
+      const settings = options || {}; const requestId = (settings.prefix || 'import_') + Date.now();
+      const iframe = document.createElement('iframe'); iframe.name = 'sftImportFrame_' + requestId; iframe.className = 'hidden'; document.body.appendChild(iframe);
+      const form = document.createElement('form'); form.method = 'POST'; form.action = GAS_WEB_APP_URL; form.target = iframe.name; form.className = 'hidden';
+      [['action', 'import'], ['username', username], ['password', password], ['requestId', requestId], ['payload', JSON.stringify(records)]].forEach(([name, value]) => { const input = document.createElement('input'); input.type = 'hidden'; input.name = name; input.value = value; form.appendChild(input); });
+      document.body.appendChild(form);
+      const statusFn = settings.statusFn || setStatus; const button = settings.buttonId ? $(settings.buttonId) : null;
+      const finish = () => { if (button) { button.disabled = false; button.textContent = settings.buttonText || '🔐 ตรวจสอบและบันทึก'; } };
+      const onMessage = (event) => {
+        const data = event.data || {};
+        if (data.source !== 'sft-gas' || data.requestId !== requestId) return;
+        window.removeEventListener('message', onMessage); setTimeout(() => { iframe.remove(); form.remove(); }, 300);
+        const result = data.payload || {}; finish();
+        if (!result.ok) { statusFn(result.message || 'บันทึกไม่สำเร็จ', 'error'); return; }
+        const warning = result.warnings && result.warnings.length ? ' · มีคำเตือน ' + result.warnings.length + ' รายการ' : '';
+        statusFn('สำเร็จ: เพิ่มใหม่ ' + thaiNumber(result.inserted) + ' · อัปเดต ' + thaiNumber(result.updated) + ' · ข้าม ' + thaiNumber(result.skipped) + warning, 'ok');
+        setSync('บันทึกสำเร็จ · กำลังรีเฟรช Dashboard…', true);
+        setTimeout(() => { (settings.closeFn || closeModal)(); loadDashboard(); }, 900);
+      };
+      window.addEventListener('message', onMessage); form.submit();
+      setTimeout(() => { window.removeEventListener('message', onMessage); if (document.body.contains(iframe)) { iframe.remove(); form.remove(); } if (button && button.disabled) { finish(); statusFn('ไม่ได้รับผลตอบกลับจาก GAS ภายในเวลาที่กำหนด', 'error'); } }, 90000);
+    }
+
+    /* ===================== Manual record ===================== */
+    function fiscalYearForInput(isoValue) { return isoValue ? fiscalYearOf(isoValue) : ''; }
+    function openRecordModal() {
+      $('recordModal').classList.remove('hidden');
+      const today = new Date();
+      $('manualDate').value = isoDate(today.getFullYear(), today.getMonth() + 1, today.getDate());
+      $('manualYear').value = fiscalYearForInput($('manualDate').value);
+    }
+    function closeRecordModal() { $('recordModal').classList.add('hidden'); ['manualDate', 'manualYear', 'manualHn', 'manualName', 'manualArrival', 'manualDistrict', 'manualSubdistrict', 'manualDiagnosis', 'manualTreatment', 'manualReason', 'manualStatus', 'manualNurse', 'recordPassword'].forEach(id => { const field = $(id); if (field) field.value = ''; }); $('recordUsername').value = 'stroke'; $('recordStatus').className = 'status-box'; $('recordStatus').textContent = ''; }
+    function setRecordStatus(message, type) { const box = $('recordStatus'); box.textContent = message; box.className = 'status-box show ' + (type || 'info'); }
+    function saveManualRecord() {
+      const username = $('recordUsername').value.trim(); const password = $('recordPassword').value;
+      const record = { year: $('manualYear').value.trim(), date: $('manualDate').value, hn: $('manualHn').value.trim(), name: $('manualName').value.trim(), arrival: $('manualArrival').value, district: $('manualDistrict').value.trim(), subdistrict: $('manualSubdistrict').value.trim(), diagnosis: $('manualDiagnosis').value, treatment: $('manualTreatment').value.trim(), reason: $('manualReason').value.trim(), status: $('manualStatus').value.trim(), nurse: $('manualNurse').value.trim(), sourceSheet: 'หน้าบันทึกข้อมูล' };
+      if (!record.date || !record.year || !record.hn || !record.name || !username || !password) { setRecordStatus('กรุณากรอกข้อมูลที่มีเครื่องหมาย * ให้ครบถ้วน', 'error'); return; }
+      if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.indexOf('PASTE_') === 0) { setRecordStatus('ยังไม่ได้ใส่ URL ของ GAS ในไฟล์ HTML', 'error'); return; }
+      const button = $('saveRecordBtn'); button.disabled = true; button.textContent = 'กำลังบันทึก…';
+      setRecordStatus('กำลังตรวจสอบสิทธิ์และบันทึกข้อมูลเข้า Google Sheet…', 'info');
+      submitRecordsToGas([record], username, password, { prefix: 'record_', buttonId: 'saveRecordBtn', buttonText: '🔐 ตรวจสอบและบันทึก', statusFn: setRecordStatus, closeFn: closeRecordModal });
+    }
+
+    /* ===================== Events ===================== */
+    let searchTimer = null; let resizeTimer = null;
+    FILTERS.forEach(f => $(f.id).addEventListener('change', () => { state.page = 1; render(); }));
+    $('searchInput').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { state.page = 1; render(); }, 160); });
+    $('clearFilterBtn').addEventListener('click', clearFilters);
+    $('yearButtons').addEventListener('click', e => { const b = e.target.closest('.year-btn'); if (b) setYearFilter(b.dataset.year || ''); });
+    $('yearSummary').addEventListener('click', e => { const tr = e.target.closest('tr[data-year]'); if (tr) setYearFilter(state.year === tr.dataset.year ? '' : tr.dataset.year); });
+    document.querySelector('.panels').addEventListener('click', e => { const b = e.target.closest('button[data-filter]'); if (b) toggleFilter(b.dataset.filter, b.dataset.value); });
+    $('patientHead').addEventListener('click', e => { const th = e.target.closest('th[data-sort]'); if (!th) return; const key = th.dataset.sort; if (state.sortKey === key) state.sortDir *= -1; else { state.sortKey = key; state.sortDir = key === 'date' || key === 'sequence' ? -1 : 1; } renderTable(); });
+    $('pageSize').addEventListener('change', e => { state.pageSize = e.target.value; state.page = 1; renderTable(); });
+    $('prevPage').addEventListener('click', () => { state.page -= 1; renderTable(); });
+    $('nextPage').addEventListener('click', () => { state.page += 1; renderTable(); });
+    window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => renderTrend(state.filtered), 150); });
+
+    /** สลับโหมดมืด/สว่าง และจำค่าที่เลือกไว้ในเบราว์เซอร์ */
+    function applyTheme(theme, save) {
+      document.documentElement.setAttribute('data-theme', theme);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', theme === 'light' ? '#eef2fb' : '#050816');
+      const btn = $('themeBtn');
+      btn.textContent = theme === 'light' ? '🌙 โหมดมืด' : '☀️ โหมดสว่าง';
+      btn.title = theme === 'light' ? 'เปลี่ยนเป็นโหมดมืด' : 'เปลี่ยนเป็นโหมดสว่าง';
+      btn.setAttribute('aria-pressed', String(theme === 'light'));
+      if (save) { try { localStorage.setItem('sft-theme', theme); } catch (e) { /* เบราว์เซอร์ไม่อนุญาตให้จำค่า */ } }
+    }
+    applyTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark', false);
+    $('themeBtn').addEventListener('click', () => applyTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light', true));
+    $('refreshBtn').addEventListener('click', loadDashboard);
+    $('recordBtn').addEventListener('click', openRecordModal);
+    $('importBtn').addEventListener('click', openModal);
+    $('closeModalBtn').addEventListener('click', closeModal);
+    $('cancelImportBtn').addEventListener('click', closeModal);
+    $('chooseFileBtn').addEventListener('click', () => $('fileInput').click());
+    $('fileInput').addEventListener('change', event => chooseFile(event.target.files[0]));
+    $('startImportBtn').addEventListener('click', startImport);
+    $('closeRecordBtn').addEventListener('click', closeRecordModal);
+    $('cancelRecordBtn').addEventListener('click', closeRecordModal);
+    $('saveRecordBtn').addEventListener('click', saveManualRecord);
+    $('manualDate').addEventListener('change', () => { $('manualYear').value = fiscalYearForInput($('manualDate').value); });
+    $('dropzone').addEventListener('dragover', event => { event.preventDefault(); $('dropzone').classList.add('drag'); });
+    $('dropzone').addEventListener('dragleave', () => $('dropzone').classList.remove('drag'));
+    $('dropzone').addEventListener('drop', event => { event.preventDefault(); $('dropzone').classList.remove('drag'); chooseFile(event.dataTransfer.files[0]); });
+    $('importModal').addEventListener('click', event => { if (event.target === $('importModal')) closeModal(); });
+    $('recordModal').addEventListener('click', event => { if (event.target === $('recordModal')) closeRecordModal(); });
+
+    render();
+    loadDashboard();
+  </script>
+</body>
+</html>
