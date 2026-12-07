@@ -692,7 +692,7 @@
     ];
 
     const state = {
-      records: [], filtered: [], trendRows: [], year: '', page: 1, pageSize: 50, sortKey: 'date', sortDir: -1,
+      records: [], filtered: [], trendRows: [], year: '', page: 1, pageSize: 50, sortKey: 'date', sortDir: 1,
       quality: null, lastSync: '', selectedFile: null, importRecords: [], defaultsApplied: false,
       canEdit: false, editing: null, deleting: null, dupWarned: false, auth: null
     };
@@ -1176,7 +1176,7 @@
         const va = sortValue(a, key), vb = sortValue(b, key);
         if (typeof va === 'number') { if (va !== vb) return (va - vb) * dir; }
         else if (va !== vb) { if (!va) return 1; if (!vb) return -1; return va.localeCompare(vb, 'th') * dir; }
-        return b.date.localeCompare(a.date) || b.seqNum - a.seqNum;
+        return key === 'date' ? (a.seqNum - b.seqNum) : (b.date.localeCompare(a.date) || b.seqNum - a.seqNum);
       });
     }
     function renderTableHead() {
@@ -1529,7 +1529,7 @@
       const b = e.target.closest('button[data-filter]'); if (b) { toggleFilter(b.dataset.filter, b.dataset.value); return; }
       const bar = e.target.closest('[data-month]'); if (bar) toggleFilter('monthFilter', bar.dataset.month);
     });
-    $('patientHead').addEventListener('click', e => { const th = e.target.closest('th[data-sort]'); if (!th) return; const key = th.dataset.sort; if (state.sortKey === key) state.sortDir *= -1; else { state.sortKey = key; state.sortDir = key === 'date' || key === 'sequence' ? -1 : 1; } renderTable(); });
+    $('patientHead').addEventListener('click', e => { const th = e.target.closest('th[data-sort]'); if (!th) return; const key = th.dataset.sort; if (state.sortKey === key) state.sortDir *= -1; else { state.sortKey = key; state.sortDir = key === 'date' ? 1 : (key === 'sequence' ? -1 : 1); } renderTable(); });
     $('pageSize').addEventListener('change', e => { state.pageSize = e.target.value; state.page = 1; renderTable(); });
     $('prevPage').addEventListener('click', () => { state.page -= 1; renderTable(); });
     $('nextPage').addEventListener('click', () => { state.page += 1; renderTable(); });
